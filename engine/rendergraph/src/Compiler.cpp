@@ -58,6 +58,16 @@ std::vector<Diagnostic> CompiledGraph::warnings() const
 	return out;
 }
 
+const ResourceDesc* CompiledGraph::resourceDesc(const GraphDesc& graph, const ResourceInfo& info) const
+{
+	if (info.descIndex < 0)
+		return nullptr;
+	const size_t d = static_cast<size_t>(info.descIndex);
+	if (d < graph.resources.size())
+		return &graph.resources[d];
+	return d - graph.resources.size() < generated.size() ? &generated[d - graph.resources.size()] : nullptr;
+}
+
 const ResourceInfo* CompiledGraph::findResource(const std::string& name) const
 {
 	for (const auto& r : resources)
@@ -189,6 +199,7 @@ public:
 	{
 		resolveParameters();
 		collectResources();
+		generatePortResources();
 		expandPasses();
 		for (uint32_t e = 0; e < m_passes.size(); ++e)
 			analyzePass(e);
@@ -336,8 +347,53 @@ private:
 
 	const ResourceDesc* descOf(uint32_t resource) const
 	{
-		const int32_t d = m_out.resources[resource].descIndex;
-		return d >= 0 ? &m_g.resources[static_cast<size_t>(d)] : nullptr;
+		return m_out.resourceDesc(m_g, m_out.resources[resource]);
+	}
+
+	// 未接続の出力の書き先 (パス専用のテクスチャ) を作る。名前は "<パス>.<定義名>" (なければ "<パス>.out<番号>")。
+	// 大きさは出力と同じ、フォーマットは参照の format (なければ RTV / UAV は R16G16B16A16_Float、DSV は D32_Float)
+	void generatePortResources()
+	{
+		for (size_t pi = 0; pi < m_g.passes.size(); ++pi)
+		{
+			const PassDesc& p = m_g.passes[pi];
+			if (!p.enabled)
+				continue;
+			for (size_t oi = 0; oi < p.outputs.size(); ++oi)
+			{
+				const PassResourceRef& r = p.outputs[oi];
+				if (!r.res.empty() || (r.as != Access::RTV && r.as != Access::UAV && r.as != Access::DSV))
+					continue;
+				const std::string name = p.name + "." + (r.name.empty() ? "out" + std::to_string(oi) : r.name);
+				const std::string path = "passes[" + p.name + "].outputs[" + std::to_string(oi) + "]";
+				if (m_resIndex.count(name))
+				{
+					error(path + ".name", "未接続の出力のテクスチャ '" + name + "' と同じ名前のリソースがあります。定義名を変えてください");
+					continue;
+				}
+				ResourceDesc d;
+				d.name   = name;
+				d.kind   = ResourceKind::Texture;
+				d.format = r.viewFormat != GfxFormat::Unknown ? r.viewFormat
+				         : r.as == Access::DSV                ? GfxFormat::D32_Float
+				                                              : GfxFormat::R16G16B16A16_Float;
+				d.size.relative = true;
+				d.size.scale    = 1.0f;
+				if (r.as == Access::DSV)
+				{
+					d.clear.hasDepth = true;
+					d.clear.depth    = 1.0f;
+				}
+				ResourceInfo info;
+				info.name      = name;
+				info.kind      = ResourceKind::Texture;
+				info.descIndex = static_cast<int32_t>(m_g.resources.size() + m_out.generated.size());
+				m_out.generated.push_back(d);
+				m_resIndex[name] = static_cast<uint32_t>(m_out.resources.size());
+				m_out.resources.push_back(info);
+				m_portRes[{ pi, oi }] = name;
+			}
+		}
 	}
 
 	// ---- 2. パスの展開 (when / repeat) ----
@@ -448,6 +504,13 @@ private:
 				e.d.when.clear();
 				if (p.repeat.set)
 					e.d.view = replaceAll(p.view, "{" + p.repeat.var + "}", std::to_string(e.iteration));
+				for (size_t oi = 0; oi < e.d.outputs.size(); ++oi)
+					if (auto it = m_portRes.find({ pi, oi }); it != m_portRes.end())
+					{
+						e.d.outputs[oi].res = it->second;
+						if (e.d.outputs[oi].load == LoadOp::Load && e.d.outputs[oi].as != Access::UAV)
+							e.d.outputs[oi].load = LoadOp::Clear;   // パス専用のテクスチャは前の中身を持たない
+					}
 				bool good = true;
 				for (const char* key : { "inputs", "outputs" })
 				{
@@ -571,7 +634,21 @@ private:
 		bool hasDSV = false, hasTarget = false;
 
 		auto use = [&](const PassResourceRef& r, const std::string& refPath, bool output) {
-			if (r.res.empty()) { error(refPath + ".res", "リソースの名前がありません"); return; }
+			if (r.res.empty())
+			{
+				// 未接続の入力: SRV / UAV だけ (空の記述子をつなぐ)。出力は generatePortResources が書き先を作る
+				if (output || (r.as != Access::SRV && r.as != Access::UAV))
+				{
+					error(refPath + ".res", output ? std::string(nameOf(r.as)) + " の出力は未接続にできません (リソースをつないでください)"
+					                               : std::string(nameOf(r.as)) + " の入力は未接続にできません (未接続にできるのは SRV / UAV だけです)");
+					return;
+				}
+				if (p.type == PassType::Copy)
+					error(refPath + ".as", "Copy のパスでは CopySrc / CopyDst / ResolveSrc / ResolveDst だけを使えます");
+				else if (needsBind(p.type, r.as) && !r.bind.valid())
+					error(refPath + ".bind", "bind がありません (シェーダーのどこにつなぐかを { \"param\": 番号, \"offset\": 位置 } で指定してください)");
+				return;
+			}
 			const int32_t ri = resolve(r.res, refPath + ".res");
 			if (ri < 0) return;
 			const ResourceInfo info = m_out.resources[static_cast<size_t>(ri)];
@@ -1038,7 +1115,7 @@ private:
 
 				// 最初に使うとき
 				const bool trackedStart = info.imported() || info.isPrev()
-				                       || (info.descIndex >= 0 && m_g.resources[static_cast<size_t>(info.descIndex)].history);
+				                       || (descOf(static_cast<uint32_t>(ri)) && descOf(static_cast<uint32_t>(ri))->history);
 				if (!t.started)
 				{
 					t.started = true;
@@ -1101,7 +1178,8 @@ private:
 				info.finalState   = t.states[0];
 				info.finalUniform = std::all_of(t.states.begin(), t.states.end(), [&](GfxResourceState s) { return s == t.states[0]; });
 			}
-			if (!info.used() && info.descIndex >= 0 && !info.isPrev())
+			const bool generated = info.descIndex >= static_cast<int32_t>(m_g.resources.size());
+			if (!info.used() && info.descIndex >= 0 && !info.isPrev() && !generated)
 				warning("resources." + info.name, "使われていません (除いたパスだけが使っている場合も含む)");
 			if (info.isPrev() && info.used())
 			{
@@ -1124,6 +1202,7 @@ private:
 
 	std::map<std::string, Parameter>                    m_params;
 	std::unordered_map<std::string, uint32_t>           m_resIndex;
+	std::map<std::pair<size_t, size_t>, std::string>    m_portRes;      // (パス, 出力の位置) → 未接続の出力のテクスチャ
 	std::vector<ExpPass>                                m_passes;       // 展開したパス (宣言順)
 	std::unordered_map<std::string, uint32_t>           m_passByName;   // 展開した名前 → m_passes の位置
 	std::unordered_map<std::string, std::vector<uint32_t>> m_byBase;    // 元の名前 → 展開したパス

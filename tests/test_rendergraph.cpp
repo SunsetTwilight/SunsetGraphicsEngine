@@ -335,6 +335,64 @@ TEST_CASE("レンダーグラフ: Compute で UAV に続けて書くと UAV バ�
 	CHECK(hasDiag(c2, Diagnostic::Severity::Error, "passes[Integrate].outputs[1].bind", "重なって"));
 }
 
+TEST_CASE("レンダーグラフ: 未接続の入力 / 出力 (定義名だけを持つ)")
+{
+	const char* text = R"json({
+	  "resources": { "a": { "format": "R8G8B8A8_Unorm", "size": { "relative": 1.0 } } },
+	  "passes": [
+	    { "name": "Init", "type": "Raster", "pipeline": "pipelines/init.json", "outputs": [ { "res": "a", "as": "RTV0", "load": "clear" } ],
+	      "content": { "fullscreen": true } },
+	    { "name": "P", "type": "Raster", "pipeline": "pipelines/p.json",
+	      "inputs":  [ { "name": "gAlbedo", "res": "a", "as": "SRV", "bind": { "param": 0, "offset": 0 } },
+	                   { "name": "gExtra", "as": "SRV", "bind": { "param": 0, "offset": 1 } } ],
+	      "outputs": [ { "name": "color", "res": "$out", "as": "RTV0", "load": "dontCare" },
+	                   { "name": "normal", "as": "RTV1", "load": "clear" },
+	                   { "as": "RTV2", "format": "R32_Uint" } ],
+	      "content": { "fullscreen": true } }
+	  ]
+	})json";
+	const GraphDesc g = load(text);
+	REQUIRE(g.passes[1].inputs.size() == 2);
+	CHECK(g.passes[1].inputs[1].name == "gExtra");
+	CHECK(g.passes[1].inputs[1].res.empty());
+
+	// 書き出しても res を書かず、名前は残る
+	GraphDesc again;
+	REQUIRE(graphFromString(graphToString(g), again));
+	CHECK(again == g);
+
+	const CompiledGraph c = compile(g);
+	for (const auto& d : c.diagnostics) MESSAGE(d.text());
+	REQUIRE(c.ok);
+	CHECK(c.warnings().empty());
+	// 未接続の出力のテクスチャ: 名前は定義名、なければ out<番号>。フォーマットは format か既定
+	REQUIRE(c.generated.size() == 2);
+	CHECK(c.generated[0].name == "P.normal");
+	CHECK(c.generated[0].format == GfxFormat::R16G16B16A16_Float);
+	CHECK(c.generated[1].name == "P.out2");
+	CHECK(c.generated[1].format == GfxFormat::R32_Uint);
+	const ResourceInfo* n = c.findResource("P.normal");
+	REQUIRE(n != nullptr);
+	CHECK(n->used());
+	CHECK(c.resourceDesc(g, *n) == &c.generated[0]);
+	const int32_t pi = c.indexOfPass("P");
+	REQUIRE(pi >= 0);
+	CHECK(c.passes[static_cast<size_t>(pi)].desc.outputs[1].res == "P.normal");
+	CHECK(c.passes[static_cast<size_t>(pi)].desc.inputs[1].res.empty());
+	CHECK(c.indexOfPass("Init") >= 0);
+
+	SUBCASE("未接続にできない使い方 / 名前の重なり")
+	{
+		GraphDesc b = g;
+		b.passes[1].inputs.push_back(ref("", Access::DSVRead));
+		b.resources.push_back(tex("P.normal", GfxFormat::R8G8B8A8_Unorm));
+		const CompiledGraph cb = compile(b);
+		CHECK_FALSE(cb.ok);
+		CHECK(hasDiag(cb, Diagnostic::Severity::Error, "passes[P].inputs[2].res", "未接続にできません"));
+		CHECK(hasDiag(cb, Diagnostic::Severity::Error, "passes[P].outputs[1].name", "同じ名前"));
+	}
+}
+
 TEST_CASE("レンダーグラフ: 検証のエラー")
 {
 	SUBCASE("宣言していないリソース / 同じ名前のパス")

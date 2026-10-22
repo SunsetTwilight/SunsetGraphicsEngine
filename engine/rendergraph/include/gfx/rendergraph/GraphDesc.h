@@ -180,7 +180,11 @@ struct IndexValue
 
 struct PassResourceRef
 {
-	std::string res;                           // "name" / "name@prev" / "$imported"
+	std::string name;                          // 定義名 (入力 / 出力の名前。省略可。未接続の出力のテクスチャの名前に使う)
+	std::string res;                           // "name" / "name@prev" / "$imported"。空 = 未接続
+	                                           //   入力 (SRV / UAV): 空の記述子をつなぐ (シェーダーは 0 を読む)
+	                                           //   出力: コンパイラーがパス専用のテクスチャ "<パス>.<定義名>" を作って書く
+	                                           //         (定義名がなければ "<パス>.out<番号>"。CompiledGraph::generated)
 	Access      as         = Access::SRV;
 	uint32_t    rtvIndex   = 0;               // as = RTV のとき
 	LoadOp      load       = LoadOp::Load;    // 出力の RTV / DSV / UAV のとき

@@ -201,7 +201,10 @@ std::string accessName(const PassResourceRef& r)
 GfxJson refJson(const PassResourceRef& r, bool output)
 {
 	GfxJson j = GfxJson::object();
-	j.set("res", r.res);
+	if (!r.name.empty())
+		j.set("name", r.name);
+	if (!r.res.empty())
+		j.set("res", r.res);   // 空 = 未接続
 	j.set("as", accessName(r));
 	if (output && r.load != LoadOp::Load)
 		j.set("load", nameOf(r.load));
@@ -600,8 +603,9 @@ public:
 	void resourceRef(const GfxJson& v, const std::string& path, bool output, PassResourceRef& out)
 	{
 		if (!v.isObject()) { error(path, "オブジェクトが必要です"); return; }
-		checkKeys(v, path, { "res", "as", "load", "mip", "mipCount", "slice", "sliceCount", "format", "bind", "shaderName" });
-		str(v, "res", path, out.res, true);
+		checkKeys(v, path, { "name", "res", "as", "load", "mip", "mipCount", "slice", "sliceCount", "format", "bind", "shaderName" });
+		str(v, "name", path, out.name, false);
+		str(v, "res", path, out.res, false);   // 省略 = 未接続
 		std::string as;
 		if (str(v, "as", path, as, true) && !as.empty())
 		{

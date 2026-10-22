@@ -495,3 +495,82 @@ TEST_CASE("パイプラインを作れないとき: シグネチャのずれを�
 	engine.shutdown();
 	std::filesystem::remove_all(root);
 }
+
+TEST_CASE("レンダーグラフの実行: 未接続の入力は 0 を読み、未接続の出力はパス専用のテクスチャに書く")
+{
+	MessageLog     log;
+	GraphicsEngine engine;
+	REQUIRE_MESSAGE(engine.init(makeConfig(log, "gfx_tests_rendergraph_ports")), engine.lastError());
+
+	const auto root = std::filesystem::temp_directory_path() / "gfx_tests_rendergraph_ports";
+	std::filesystem::remove_all(root);
+	writeFile(root / "shaders" / "fullscreen.vs.hlsl", k_FullscreenVS);
+	writeFile(root / "shaders" / "two.ps.hlsl",
+	          "Texture2D gA : register(t0);\n"
+	          "struct O { float4 c : SV_Target0; float4 n : SV_Target1; };\n"
+	          "O main(float4 pos : SV_Position) { O o; o.c = gA.Load(int3(pos.xy, 0)); o.n = float4(1, 0, 0, 1); return o; }\n");
+	writeFile(root / "pipelines" / "two.json", R"json({
+	  "shaders": { "vs": { "file": "shaders/fullscreen.vs.hlsl" }, "ps": { "file": "shaders/two.ps.hlsl" } },
+	  "layout": {
+	    "parameters": [ { "parameterType": "DescriptorTable", "shaderVisibility": "Pixel", "firstRange": 0, "numRanges": 1 } ],
+	    "numParameters": 1,
+	    "ranges": [ { "rangeType": "SRV", "numDescriptors": 1, "flags": [ "DescriptorsVolatile" ] } ],
+	    "numRanges": 1
+	  },
+	  "state": { "rasterizerState": { "cullMode": "None" }, "depthStencilState": { "depthEnable": false, "depthWriteMask": "Zero" } }
+	})json");
+	const char* graphText = R"json({
+	  "resources": { "c": { "format": "R8G8B8A8_Unorm", "size": { "relative": 1.0 } } },
+	  "passes": [
+	    { "name": "Two", "type": "Raster", "pipeline": "pipelines/two.json", "keep": true,
+	      "inputs":  [ { "name": "gA", "as": "SRV", "bind": { "param": 0, "offset": 0 } } ],
+	      "outputs": [ { "name": "color", "res": "c", "as": "RTV0", "load": "dontCare" },
+	                   { "name": "normal", "as": "RTV1", "load": "clear" } ],
+	      "content": { "fullscreen": true } }
+	  ]
+	})json";
+	{
+		ShaderLibrary       shaders(engine);
+		rg::PipelineLibrary pipelines(engine, shaders);
+		pipelines.setRoot(root);
+		rg::GraphDesc graph;
+		REQUIRE(rg::graphFromString(graphText, graph));
+		rg::CompileOptions options;
+		options.bindingLayout = [&](const std::string& p) { return pipelines.bindingLayout(p); };
+		const rg::CompiledGraph compiled = rg::compile(graph, options);
+		for (const auto& d : compiled.diagnostics) MESSAGE(d.text());
+		REQUIRE(compiled.ok);
+
+		rg::Executor executor(engine, pipelines);
+		rg::FrameInputs in;
+		in.width  = 64;
+		in.height = 64;
+		for (int i = 0; i < 3; ++i)
+		{
+			ICommandBuffer* cb = engine.allocCommandBuffer();
+			REQUIRE(cb != nullptr);
+			cb->begin();
+			CHECK(executor.record(cb, graph, compiled, in));
+			cb->end();
+			engine.submitCommandBuffers({ cb });
+			cb->release();
+		}
+		// 未接続の出力のテクスチャは、リソースビューアーで見られる
+		rg::RecordedTexture rt;
+		REQUIRE(executor.recordedTexture("Two.normal", rt));
+		CHECK(rt.format == GfxFormat::R16G16B16A16_Float);
+		CHECK(rt.width == 64);
+		dumpErrors(executor.errors(), "executor: ");
+		dumpErrors(pipelines.errors(), "pipelines: ");
+		CHECK(executor.errors().empty());
+		CHECK(pipelines.errors().empty());
+		executor.clear();
+		pipelines.clear();
+	}
+	engine.shutdown();
+	std::filesystem::remove_all(root);
+	const auto problems = log.problems();
+	for (const auto& s : problems)
+		MESSAGE("D3D12: ", s);
+	CHECK(problems.empty());
+}

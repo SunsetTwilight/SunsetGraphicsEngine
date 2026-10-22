@@ -434,7 +434,7 @@ bool Executor::Impl::prepare(const GraphDesc& graph, const CompiledGraph& c, con
 		const ResourceInfo& info = c.resources[i];
 		Res& r = res[i];
 		r.info     = &info;
-		r.desc     = info.descIndex >= 0 ? &graph.resources[static_cast<size_t>(info.descIndex)] : nullptr;
+		r.desc     = c.resourceDesc(graph, info);
 		r.imported = info.imported();
 		if (!info.used())
 			continue;
@@ -713,10 +713,16 @@ void Executor::Impl::bindResources(ICommandBuffer* cb, const CompiledPass& pass,
 			const PassResourceRef& ref = (*refs)[i];
 			if ((ref.as != Access::SRV && ref.as != Access::UAV) || !ref.bind.valid())
 				continue;
-			Res* r = find(res, ref.res);
-			if (!r) continue;
 			const std::string path = where + (refs == &p.inputs ? ".inputs[" : ".outputs[") + std::to_string(i) + "]";
 			const bool uav = ref.as == Access::UAV;
+			if (ref.res.empty())
+			{
+				// 未接続の入力: 空の記述子 (シェーダーは 0 を読む)。テーブルを設定しないとルートパラメーターが空になる
+				put(ref.bind, nullDescriptor(uav ? GfxDescriptorRangeType::UAV : GfxDescriptorRangeType::SRV), path);
+				continue;
+			}
+			Res* r = find(res, ref.res);
+			if (!r) continue;
 			const uint32_t param = static_cast<uint32_t>(ref.bind.param);
 			if (param >= layout->numParameters) continue;
 			const GfxRootParameter& rp = layout->parameters[param];

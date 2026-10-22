@@ -99,8 +99,13 @@ struct CompiledGraph
 	std::vector<ResourceInfo>      resources;    // 宣言したリソース + 参照されたインポートと name@prev
 	std::map<std::string, int64_t> parameters;   // 使ったパラメーターの値 (上書きを反映済み)
 	std::vector<Diagnostic>        diagnostics;
+	// 未接続の出力のためにコンパイラーが作ったテクスチャ ("<パス>.<定義名>")。ResourceInfo::descIndex は
+	// GraphDesc::resources の数から続けて数える (resourceDesc で引く)
+	std::vector<ResourceDesc>      generated;
 
 	std::vector<Diagnostic>  errors() const;
+	// リソースの記述 (宣言したもの、作ったもの)。宣言していないインポートは nullptr
+	const ResourceDesc*      resourceDesc(const GraphDesc& graph, const ResourceInfo& info) const;
 	std::vector<Diagnostic>  warnings() const;
 	const ResourceInfo*      findResource(const std::string& name) const;
 	int32_t                  indexOfPass(const std::string& name) const;   // passes の位置 (なければ -1)
