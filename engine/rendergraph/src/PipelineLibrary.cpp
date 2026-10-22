@@ -5,6 +5,7 @@
 #include "gfx/rendergraph/GraphAsset.h"   // readTextFile / writeTextFileAtomic / pathFromUtf8
 
 #include <algorithm>
+#include <cctype>
 
 #include <fstream>
 #include <sstream>
@@ -293,6 +294,58 @@ ShaderHandle PipelineLibrary::loadShader(Entry& e, const ShaderStageAsset& s, Sh
 	return h;
 }
 
+namespace
+{
+bool sameSemantic(const char* a, uint32_t ai, const char* b, uint32_t bi)
+{
+	if (ai != bi)
+		return false;
+	for (; *a && *b; ++a, ++b)
+		if (std::tolower(static_cast<unsigned char>(*a)) != std::tolower(static_cast<unsigned char>(*b)))
+			return false;
+	return *a == *b;
+}
+
+// パイプラインを作れなかったときに、よくある原因 (シグネチャのずれ) をリフレクションで探して文にする。見つからなければ空
+//   ・VS が読む要素が、入力レイアウトにない (例: VS に TEXCOORD0 を足したが、パイプラインの inputLayout にない)
+//   ・PS が読む要素が、VS の出力にない
+std::string explainGraphicsFailure(GraphicsEngine& engine, const GfxGraphicsPipelineDesc& d)
+{
+	auto vsRef = std::make_unique<GfxShaderReflection>();
+	auto psRef = std::make_unique<GfxShaderReflection>();
+	const bool hasVs = d.vs.valid() && engine.getShaderReflection(d.vs, *vsRef);
+	const bool hasPs = d.ps.valid() && engine.getShaderReflection(d.ps, *psRef);
+	std::string out;
+	auto add = [&](const std::string& s) { out += (out.empty() ? "" : " / ") + s; };
+	if (hasVs)
+		for (uint32_t i = 0; i < vsRef->inputCount; ++i)
+		{
+			const GfxShaderSignatureParam& p = vsRef->inputs[i];
+			if (p.systemValue != GfxSystemValue::Undefined)
+				continue;   // SV_VertexID など
+			bool found = false;
+			for (uint32_t k = 0; k < d.inputLayout.elementCount && !found; ++k)
+				found = sameSemantic(p.semanticName, p.semanticIndex, d.inputLayout.elements[k].semanticName, d.inputLayout.elements[k].semanticIndex);
+			if (!found)
+				add(std::string("VS の入力 ") + p.semanticName + std::to_string(p.semanticIndex) +
+				    " がパイプラインの入力レイアウト (state.inputLayout) にありません");
+		}
+	if (hasVs && hasPs)
+		for (uint32_t i = 0; i < psRef->inputCount; ++i)
+		{
+			const GfxShaderSignatureParam& p = psRef->inputs[i];
+			if (p.systemValue != GfxSystemValue::Undefined && p.systemValue != GfxSystemValue::Position)
+				continue;   // SV_IsFrontFace など、ラスタライザーが作るもの
+			bool found = false;
+			for (uint32_t k = 0; k < vsRef->outputCount && !found; ++k)
+				found = sameSemantic(p.semanticName, p.semanticIndex, vsRef->outputs[k].semanticName, vsRef->outputs[k].semanticIndex);
+			if (!found)
+				add(std::string("PS の入力 ") + p.semanticName + std::to_string(p.semanticIndex) + " を VS が出力していません");
+		}
+	return out;
+}
+} // namespace
+
 PipelineHandle PipelineLibrary::graphics(const std::string& path, const PipelineTargets& targets)
 {
 	Entry* e = entry(path);
@@ -325,7 +378,10 @@ PipelineHandle PipelineLibrary::graphics(const std::string& path, const Pipeline
 			d.debugName   = e->debugName.c_str();
 			v.handle = m_engine.createPipeline(d);
 			if (!v.handle.valid())
-				error(path + ": パイプラインを作れません (詳しくはデバッグメッセージ)");
+			{
+				const std::string why = explainGraphicsFailure(m_engine, d);
+				error(path + ": パイプラインを作れません (" + (why.empty() ? "詳しくはデバッグメッセージ" : why) + ")");
+			}
 		}
 	}
 	v.failed = !v.handle.valid();
@@ -435,6 +491,7 @@ bool PipelineLibrary::apply(Entry& e, const PipelineAsset& next)
 	struct Done { Variant* v; GfxGraphicsPipelineDesc g; GfxComputePipelineDesc c; };
 	std::vector<Done> done;
 	bool ok = true;
+	std::string why;   // 作れなかった理由 (分かれば)
 	for (auto& v : e.variants)
 	{
 		if (!v.handle.valid())
@@ -464,6 +521,8 @@ bool PipelineLibrary::apply(Entry& e, const PipelineAsset& next)
 			nd.sampleCount = v.targets.sampleCount;
 			nd.debugName   = e.debugName.c_str();
 			updated = m_engine.updatePipeline(v.handle, nd);
+			if (!updated)
+				why = explainGraphicsFailure(m_engine, nd);
 		}
 		if (!updated)
 		{
@@ -480,7 +539,7 @@ bool PipelineLibrary::apply(Entry& e, const PipelineAsset& next)
 			else                     m_engine.updatePipeline(d.v->handle, d.g);
 		}
 		dropNewLayout();
-		error(e.path + ": 新しいアセットでパイプラインを作れないので、前のままにします (詳しくはデバッグメッセージ)");
+		error(e.path + ": 新しいアセットでパイプラインを作れないので、前のままにします (" + (why.empty() ? "詳しくはデバッグメッセージ" : why) + ")");
 		return false;
 	}
 

@@ -450,3 +450,48 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 		MESSAGE("D3D12: ", s);
 	CHECK(problems.empty());
 }
+
+TEST_CASE("パイプラインを作れないとき: シグネチャのずれを理由に出す")
+{
+	MessageLog     log;
+	GraphicsEngine engine;
+	REQUIRE_MESSAGE(engine.init(makeConfig(log, "gfx_tests_rendergraph_sig")), engine.lastError());
+
+	const auto root = std::filesystem::temp_directory_path() / "gfx_tests_rendergraph_sig";
+	std::filesystem::remove_all(root);
+	// VS は TEXCOORD0 を読むが、入力レイアウトは POSITION だけ
+	writeFile(root / "shaders" / "uv.vs.hlsl",
+	          "struct O { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n"
+	          "O main(float3 p : POSITION, float2 uv : TEXCOORD0) { O o; o.pos = float4(p, 1); o.uv = uv; return o; }\n");
+	writeFile(root / "shaders" / "uv.ps.hlsl", "float4 main(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target { return float4(uv, 0, 1); }\n");
+	// PS は TEXCOORD1 を読むが、VS は出力していない
+	writeFile(root / "shaders" / "uv1.ps.hlsl", "float4 main(float4 pos : SV_Position, float2 uv : TEXCOORD1) : SV_Target { return float4(uv, 0, 1); }\n");
+	const std::string layout = R"("layout": { "flags": [ "AllowInputAssemblerInputLayout" ] })";
+	writeFile(root / "pipelines" / "nouv.json",
+	          R"({ "shaders": { "vs": { "file": "shaders/uv.vs.hlsl" }, "ps": { "file": "shaders/uv.ps.hlsl" } }, )" + layout +
+	              R"(, "state": { "inputLayout": { "elements": [ { "semanticName": "POSITION", "format": "R32G32B32_Float" } ], "elementCount": 1 } } })");
+	writeFile(root / "pipelines" / "ps1.json",
+	          R"({ "shaders": { "vs": { "file": "shaders/uv.vs.hlsl" }, "ps": { "file": "shaders/uv1.ps.hlsl" } }, )" + layout +
+	              R"(, "state": { "inputLayout": { "elements": [ { "semanticName": "POSITION", "format": "R32G32B32_Float" },)"
+	              R"( { "semanticName": "TEXCOORD", "format": "R32G32_Float", "alignedByteOffset": 12 } ], "elementCount": 2 } } })");
+	{
+		ShaderLibrary       shaders(engine);
+		rg::PipelineLibrary pipelines(engine, shaders);
+		pipelines.setRoot(root);
+		rg::PipelineTargets t;
+		t.numRenderTargets = 1;
+		t.rtvFormats[0]    = GfxFormat::R8G8B8A8_Unorm;
+
+		CHECK_FALSE(pipelines.graphics("pipelines/nouv.json", t).valid());
+		REQUIRE_FALSE(pipelines.errors().empty());
+		MESSAGE(pipelines.errors().back());
+		CHECK(pipelines.errors().back().find("VS の入力 TEXCOORD0") != std::string::npos);
+
+		CHECK_FALSE(pipelines.graphics("pipelines/ps1.json", t).valid());
+		MESSAGE(pipelines.errors().back());
+		CHECK(pipelines.errors().back().find("PS の入力 TEXCOORD1") != std::string::npos);
+		pipelines.clear();
+	}
+	engine.shutdown();
+	std::filesystem::remove_all(root);
+}
