@@ -381,14 +381,37 @@ TEST_CASE("レンダーグラフ: 未接続の入力 / 出力 (定義名だけ�
 	CHECK(c.passes[static_cast<size_t>(pi)].desc.inputs[1].res.empty());
 	CHECK(c.indexOfPass("Init") >= 0);
 
-	SUBCASE("未接続にできない使い方 / 名前の重なり")
+	SUBCASE("未接続にできない使い方: そのパスだけ飛ばす")
 	{
 		GraphDesc b = g;
 		b.passes[1].inputs.push_back(ref("", Access::DSVRead));
+		b.passes[1].inputs.back().name = "depth";
+		const CompiledGraph cb = compile(b);
+		for (const auto& d : cb.diagnostics) MESSAGE(d.text());
+		CHECK(cb.ok);
+		CHECK(hasDiag(cb, Diagnostic::Severity::Warning, "passes[P]", "depth (DSVRead) が未接続"));
+		CHECK(cb.skippedNames(SkippedPass::Reason::Unconnected) == std::vector<std::string>{ "P" });
+		CHECK(cb.indexOfPass("P") < 0);
+	}
+	SUBCASE("Copy のパスのコピー元 / 先が未接続")
+	{
+		GraphDesc b = g;
+		PassDesc cp;
+		cp.name = "Copy";
+		cp.type = PassType::Copy;
+		cp.inputs.push_back(ref("", Access::CopySrc));
+		cp.outputs.push_back(ref("a", Access::CopyDst));
+		b.passes.push_back(cp);
+		const CompiledGraph cb = compile(b);
+		CHECK(cb.ok);
+		CHECK(cb.skippedNames(SkippedPass::Reason::Unconnected) == std::vector<std::string>{ "Copy" });
+	}
+	SUBCASE("名前の重なり")
+	{
+		GraphDesc b = g;
 		b.resources.push_back(tex("P.normal", GfxFormat::R8G8B8A8_Unorm));
 		const CompiledGraph cb = compile(b);
 		CHECK_FALSE(cb.ok);
-		CHECK(hasDiag(cb, Diagnostic::Severity::Error, "passes[P].inputs[2].res", "未接続にできません"));
 		CHECK(hasDiag(cb, Diagnostic::Severity::Error, "passes[P].outputs[1].name", "同じ名前"));
 	}
 }

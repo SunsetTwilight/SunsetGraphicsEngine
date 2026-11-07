@@ -352,6 +352,12 @@ private:
 
 	// 未接続の出力の書き先 (パス専用のテクスチャ) を作る。名前は "<パス>.<定義名>" (なければ "<パス>.out<番号>")。
 	// 大きさは出力と同じ、フォーマットは参照の format (なければ RTV / UAV は R16G16B16A16_Float、DSV は D32_Float)
+	// 未接続にできる入力 / 出力: 入力の SRV / UAV (0 を読む) と、出力の RTV / UAV / DSV (パス専用のテクスチャに書く)
+	static bool canBeUnconnected(const PassResourceRef& r, bool output)
+	{
+		return output ? (r.as == Access::RTV || r.as == Access::UAV || r.as == Access::DSV) : (r.as == Access::SRV || r.as == Access::UAV);
+	}
+
 	void generatePortResources()
 	{
 		for (size_t pi = 0; pi < m_g.passes.size(); ++pi)
@@ -362,7 +368,7 @@ private:
 			for (size_t oi = 0; oi < p.outputs.size(); ++oi)
 			{
 				const PassResourceRef& r = p.outputs[oi];
-				if (!r.res.empty() || (r.as != Access::RTV && r.as != Access::UAV && r.as != Access::DSV))
+				if (!r.res.empty() || !canBeUnconnected(r, true))
 					continue;
 				const std::string name = p.name + "." + (r.name.empty() ? "out" + std::to_string(oi) : r.name);
 				const std::string path = "passes[" + p.name + "].outputs[" + std::to_string(oi) + "]";
@@ -453,6 +459,20 @@ private:
 			{
 				m_out.skipped.push_back({ p.name, pi, SkippedPass::Reason::Disabled });
 				continue;
+			}
+			// 未接続にできない入力 / 出力 (コピー元 / 先、間接描画の引数など) が未接続なら、このパスだけ飛ばす
+			{
+				std::string missing;
+				for (const auto* refs : { &p.inputs, &p.outputs })
+					for (const PassResourceRef& r : *refs)
+						if (r.res.empty() && !canBeUnconnected(r, refs == &p.outputs) && missing.empty())
+							missing = (r.name.empty() ? std::string(nameOf(r.as)) : r.name + " (" + nameOf(r.as) + ")");
+				if (!missing.empty())
+				{
+					warning(basePath, missing + " が未接続なので、このパスを飛ばします");
+					m_out.skipped.push_back({ p.name, pi, SkippedPass::Reason::Unconnected });
+					continue;
+				}
 			}
 			if (!p.when.empty())
 			{

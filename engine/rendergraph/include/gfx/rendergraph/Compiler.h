@@ -85,7 +85,7 @@ struct ResourceInfo
 // 実行しないパス
 struct SkippedPass
 {
-	enum class Reason { Disabled, Condition, Culled };
+	enum class Reason { Disabled, Condition, Culled, Unconnected };   // Unconnected: 未接続にできない入力 / 出力がある
 	std::string name;
 	uint32_t    passIndex = 0;
 	Reason      reason    = Reason::Culled;
