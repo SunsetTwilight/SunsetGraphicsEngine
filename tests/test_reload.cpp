@@ -10,6 +10,7 @@
 #include "gfx/core/ShaderLibrary.h"
 #include "gfx/schema/GfxJson.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
@@ -17,6 +18,7 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <thread>
 
 using namespace gfxtest;
 namespace fs = std::filesystem;
@@ -151,7 +153,8 @@ struct TempDir
 		std::error_code ec;
 		fs::remove_all(path, ec);
 	}
-	// 書き込み、更新時刻を確実に変える (ファイルシステムの時刻の分解能に依存しないように)
+	// 書き込み、更新時刻を確実に変える (ファイルシステムの時刻の分解能に依存しないように)。
+	// 過去の時刻にする (今の時刻に近いと、ShaderLibrary がコンパイル中の変更とみなすことがある)
 	void write(const fs::path& rel, const std::string& text)
 	{
 		const fs::path p = path / rel;
@@ -159,9 +162,10 @@ struct TempDir
 		{
 			std::ofstream(p, std::ios::binary | std::ios::trunc) << text;
 		}
-		fs::last_write_time(p, fs::file_time_type::clock::now() + std::chrono::seconds(++m_tick));
+		fs::last_write_time(p, m_base + std::chrono::seconds(++m_tick));
 	}
 	int m_tick = 0;
+	const fs::file_time_type m_base = fs::file_time_type::clock::now() - std::chrono::hours(24);
 };
 } // namespace
 
@@ -388,4 +392,42 @@ TEST_CASE("ShaderLibrary: ファイルと #include の変更で作り直す")
 	f.engine.destroyPipeline(p);
 	lib.clear();
 	CHECK(f.log.problems({ GFX_MESSAGE_ID_SHADER_COMPILE }).empty());
+}
+
+TEST_CASE("ShaderLibrary: コンパイル中に保存された変更を見落とさない")
+{
+	Fixture f;
+	TempDir dir;
+	auto source = [](int i) {
+		return "cbuffer CB" + std::to_string(i) + " : register(b0) { float4 gC; };\nfloat4 main() : SV_Target { return gC; }\n";
+	};
+	dir.write("busy.ps.hlsl", source(0));
+
+	ShaderLibrary lib(f.engine);
+	lib.addSearchPath(dir.path);
+	lib.setPollInterval(std::chrono::milliseconds(0));
+	lib.setDebounce(std::chrono::milliseconds(0));   // 変化に気付いたらすぐ作り直すので、次の保存がコンパイル中に重なる
+	const ShaderHandle h = lib.load("busy.ps.hlsl", ShaderStage::Fragment);
+	REQUIRE(h.valid());
+
+	int last = 0;
+	for (int round = 0; round < 10; ++round)
+	{
+		std::atomic<bool> done { false };
+		std::thread writer([&] {
+			for (int k = 0; k < 6; ++k)
+			{
+				dir.write("busy.ps.hlsl", source(++last));
+				std::this_thread::sleep_for(std::chrono::milliseconds(2 + round % 4));
+			}
+			done = true;
+		});
+		while (!done)
+			lib.poll();
+		writer.join();
+		for (int i = 0; i < 20; ++i)
+			lib.poll();
+		CHECK(cbufferName(f.engine, h) == "CB" + std::to_string(last));
+	}
+	lib.clear();
 }

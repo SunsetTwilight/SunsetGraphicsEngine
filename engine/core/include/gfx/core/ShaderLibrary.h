@@ -26,6 +26,7 @@
 
 #include "gfx/core/GraphicsEngine.h"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -88,6 +89,7 @@ public:
 		entry->stage = stage;
 		entry->opts  = opts;
 
+		const Snapshot before = snapshot(*entry);
 		std::string source;
 		if (!readFile(path, source))
 		{
@@ -101,7 +103,7 @@ public:
 			m_lastError = "シェーダーのコンパイルに失敗しました: " + pathString(path);
 			return {};
 		}
-		refreshWatches(*entry);
+		refreshWatches(*entry, before);
 		const ShaderHandle h = entry->handle;
 		m_entries.push_back(std::move(entry));
 		return h;
@@ -294,8 +296,25 @@ private:
 		return {};
 	}
 
-	// 監視するファイル = 本体 + エンジンが記録した #include のファイル
-	void refreshWatches(Entry& e)
+	// コンパイルの前の更新時刻。コンパイル中に保存された変更を見落とさないように、ファイルを読む前に控える
+	struct Snapshot
+	{
+		std::vector<std::pair<std::filesystem::path, FileTime>> times;
+		FileTime                                                start;
+	};
+	static Snapshot snapshot(const Entry& e)
+	{
+		Snapshot s;
+		s.start = FileTime::clock::now() - std::chrono::milliseconds(20);   // ファイルの時刻は少し遅れて進む
+		s.times.emplace_back(e.path, writeTime(e.path));
+		for (const auto& w : e.watches)
+			s.times.emplace_back(w.path, writeTime(w.path));
+		return s;
+	}
+
+	// 監視するファイル = 本体 + エンジンが記録した #include のファイル。
+	// コンパイルを始めたあとに変わったファイルは、次の poll() で変更として見つかる
+	void refreshWatches(Entry& e, const Snapshot& before)
 	{
 		std::vector<std::filesystem::path> files { e.path };
 		for (const auto& dep : m_engine.shaderDependencies(e.handle))
@@ -307,6 +326,11 @@ private:
 			Watch w;
 			w.path = f;
 			w.seen = writeTime(f);
+			const auto it = std::find_if(before.times.begin(), before.times.end(), [&](const auto& t) { return t.first == f; });
+			if (it != before.times.end())
+				w.seen = it->second;
+			else if (w.seen >= before.start && w.seen <= FileTime::clock::now())
+				w.seen = FileTime{};   // 新しく #include したファイルが、コンパイル中に書かれた
 			watches.push_back(std::move(w));
 		}
 		e.watches = std::move(watches);
@@ -317,6 +341,7 @@ private:
 		for (auto& w : e.watches)
 			w.pending = false;
 
+		const Snapshot before = snapshot(e);
 		std::string source;
 		bool ok = readFile(e.path, source);
 		if (ok)
@@ -325,7 +350,7 @@ private:
 			ok = m_engine.updateShader(e.handle, args.desc);
 		}
 		if (ok)
-			refreshWatches(e);   // #include が増減していることがある
+			refreshWatches(e, before);   // #include が増減していることがある
 		else
 			m_lastError = "シェーダーを作り直せませんでした (元のまま): " + pathString(e.path);
 		if (m_onReload)
