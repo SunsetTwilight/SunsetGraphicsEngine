@@ -159,6 +159,7 @@ bool DX12SwapChainImpl::resize(uint32_t w, uint32_t h)
 	// SwapChain の fence と DX12Device の描画 fence の両方を待つ
 	waitForGPU();
 	m_dev->waitGPUIdle();  // フレームインフライトの描画コマンドも完了させる
+	m_dev->processDeferredReleases();   // バックバッファのビュー (createView) が持つ参照も放す
 	releaseBackBufferRTs();
 
 	m_width  = w;
@@ -294,6 +295,11 @@ void DX12SwapChainImpl::destroy()
 {
 	if (m_fence)
 		waitForGPU();
+	if (m_dev)
+	{
+		m_dev->waitGPUIdle();
+		m_dev->processDeferredReleases();
+	}
 	releaseBackBufferRTs();
 	m_presentCmdList.Reset();
 	m_presentAlloc.Reset();

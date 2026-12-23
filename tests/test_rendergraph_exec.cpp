@@ -6,6 +6,8 @@
 //  D3D12 のエラー / 警告が 0 件であること、一時リソースの再利用、GPU 時間の計測を確かめる。
 //  環境変数 GFX_TEST_ADAPTER=software で WARP を使う。
 // ============================================================
+#include <chrono>
+#include <thread>
 #include <doctest/doctest.h>
 #include "gfx/rendergraph/Executor.h"
 #include "gfx/rendergraph/GraphAsset.h"
@@ -355,15 +357,24 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 			const rg::CompiledGraph c2 = rg::compile(g2, options);
 			for (const auto& d : c2.diagnostics) MESSAGE(d.text());
 			REQUIRE(c2.ok);
-			for (int i = 0; i < 3; ++i)
-			{
+			auto run2 = [&](uint32_t size) {
+				rg::FrameInputs in2 = in;
+				in2.width = in2.height = size;
 				ICommandBuffer* cb2 = engine.allocCommandBuffer();
 				cb2->begin();
-				CHECK(executor.record(cb2, g2, c2, in));
+				CHECK(executor.record(cb2, g2, c2, in2));
 				cb2->end();
 				engine.submitCommandBuffers({ cb2 });
 				cb2->release();
-			}
+			};
+			const size_t before = executor.errors().size();
+			for (int i = 0; i < 3; ++i)
+				run2(256);   // $out と同じ大きさ
+			CHECK(executor.errors().size() == before);
+			// 深度と色の大きさが違うパスは、理由を出して描かない
+			run2(128);
+			REQUIRE(executor.errors().size() == before + 1);
+			CHECK(executor.errors().back().find("大きさ") != std::string::npos);
 		}
 
 		// パスの出力のフォーマットがアプリに渡る (DrawContext::targets。マテリアルのパイプラインに切り替えるとき使う)
@@ -448,6 +459,118 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 	const auto problems = log.problems();
 	for (const auto& s : problems)
 		MESSAGE("D3D12: ", s);
+	CHECK(problems.empty());
+}
+
+TEST_CASE("レンダーグラフの実行: アプリの出力とグラフの深度を同じパスで使い、2 つのパスを前後関係どおりに重ねる")
+{
+	MessageLog     log;
+	GraphicsEngine engine;
+	REQUIRE_MESSAGE(engine.init(makeConfig(log, "gfx_tests_rendergraph_layers")), engine.lastError());
+
+	const auto root = std::filesystem::temp_directory_path() / "gfx_tests_rendergraph_layers";
+	std::filesystem::remove_all(root);
+	auto vs = [](const char* z) {
+		return std::string("float4 main(uint id : SV_VertexID) : SV_Position { float2 uv = float2((id << 1) & 2, id & 2);"
+		                   " return float4(uv * float2(2, -2) + float2(-1, 1), ") + z + ", 1); }";
+	};
+	writeFile(root / "shaders/near.vs.hlsl", vs("0.25"));
+	writeFile(root / "shaders/far.vs.hlsl", vs("0.5"));
+	writeFile(root / "shaders/near.ps.hlsl", "float4 main() : SV_Target { return float4(1, 0, 0, 1); }");
+	writeFile(root / "shaders/far.ps.hlsl", "float4 main() : SV_Target { return float4(0, 1, 0, 1); }");
+	writeFile(root / "shaders/probe.cs.hlsl",
+	          "Texture2D<float4> gImg : register(t0); RWByteAddressBuffer gOut : register(u0);\n"
+	          "uint pack(float4 c) { uint4 u = uint4(round(c * 255)); return u.r | (u.g << 8) | (u.b << 16) | (u.a << 24); }\n"
+	          "[numthreads(1, 1, 1)] void main() { gOut.Store(0, pack(gImg[int2(16, 32)])); gOut.Store(4, pack(gImg[int2(48, 32)])); }");
+	for (const char* n : { "near", "far" })
+		writeFile(root / "pipelines" / (std::string(n) + ".json"),
+		          std::string(R"({ "shaders": { "vs": { "file": "shaders/)") + n + R"(.vs.hlsl" }, "ps": { "file": "shaders/)" + n +
+		              R"(.ps.hlsl" } }, "layout": {}, "state": { "rasterizerState": { "cullMode": "None" } } })");
+	writeFile(root / "pipelines/probe.json", R"json({
+  "type": "compute", "shaders": { "cs": { "file": "shaders/probe.cs.hlsl" } },
+  "layout": {
+    "parameters": [ { "parameterType": "DescriptorTable", "firstRange": 0, "numRanges": 1 },
+                    { "parameterType": "DescriptorTable", "firstRange": 1, "numRanges": 1 } ],
+    "numParameters": 2,
+    "ranges": [ { "rangeType": "SRV", "numDescriptors": 1 }, { "rangeType": "UAV", "numDescriptors": 1 } ],
+    "numRanges": 2
+  }
+})json");
+	// Near は左半分だけ。あとから描く Far は奥なので、左では隠れて右だけに出る
+	const char* text = R"json({
+  "resources": { "depth": { "format": "D32_Float", "size": { "relative": 1.0 }, "clear": { "depth": 1.0 } },
+                 "$probe": { "kind": "imported", "bytes": 16 } },
+  "passes": [
+    { "name": "Near", "type": "Raster", "pipeline": "pipelines/near.json", "scissor": { "x": 0, "y": 0, "width": 0.5, "height": 1 },
+      "outputs": [ { "res": "$out", "as": "RTV0", "load": "auto" }, { "res": "depth", "as": "DSV", "load": "auto" } ],
+      "content": { "fullscreen": true } },
+    { "name": "Far", "type": "Raster", "pipeline": "pipelines/far.json",
+      "outputs": [ { "res": "$out", "as": "RTV0", "load": "auto" }, { "res": "depth", "as": "DSV", "load": "auto" } ],
+      "content": { "fullscreen": true } },
+    { "name": "Probe", "type": "Compute", "pipeline": "pipelines/probe.json",
+      "inputs": [ { "res": "$out", "as": "SRV", "bind": { "param": 0 } } ],
+      "outputs": [ { "res": "$probe", "as": "UAV", "load": "dontCare", "bind": { "param": 1 } } ],
+      "content": { "dispatch": [ 1, 1, 1 ] } }
+  ]
+})json";
+	{
+		ShaderLibrary       shaders(engine);
+		rg::PipelineLibrary pipelines(engine, shaders);
+		pipelines.setRoot(root);
+		rg::GraphDesc      graph;
+		GfxJsonDiagnostics jd;
+		const bool parsed = rg::graphFromString(text, graph, &jd);
+		dumpErrors(jd.errors, "json: ");
+		REQUIRE(parsed);
+		rg::CompileOptions options;
+		options.bindingLayout = [&](const std::string& p) { return pipelines.bindingLayout(p); };
+		const rg::CompiledGraph compiled = rg::compile(graph, options);
+		for (const auto& d : compiled.diagnostics) MESSAGE(d.text());
+		REQUIRE(compiled.ok);
+
+		IRenderTarget* out = engine.createRenderTarget({ 64, 64, PixelFormat::RGBA8_UNORM, 1, false, true, { 0, 0, 0, 1 }, "LayersOut" });
+		REQUIRE(out != nullptr);
+		const BufferHandle probe = engine.createBuffer({ 16, BufferUsage::Storage, nullptr, 0 });
+		const BufferHandle back  = engine.createBuffer({ 16, BufferUsage::Readback, nullptr, 0 });
+
+		rg::Executor    executor(engine, pipelines);
+		rg::FrameInputs in;
+		in.width = in.height = 64;
+		in.imports["$out"]   = rg::ImportedResource::fromRenderTarget(out);
+		in.imports["$probe"] = rg::ImportedResource::fromBuffer(probe);
+		for (int i = 0; i < 4; ++i)
+		{
+			ICommandBuffer* cb = engine.allocCommandBuffer();
+			cb->begin();
+			CHECK(executor.record(cb, graph, compiled, in));
+			cb->copyBuffer(back, 0, probe, 0, 8);
+			cb->end();
+			engine.submitCommandBuffers({ cb });
+			cb->release();
+		}
+		uint32_t px[2] = {};
+		bool     ok    = false;
+		for (int i = 0; i < 1000 && !ok; ++i)
+			if (!(ok = engine.readBuffer(back, 0, sizeof(px), px)))
+				std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		REQUIRE(ok);
+		CHECK(px[0] == 0xFF0000FFu);   // 左: 手前の赤 (Near) が残る
+		CHECK(px[1] == 0xFF00FF00u);   // 右: 奥の緑 (Far)
+		dumpErrors(executor.errors(), "executor: ");
+		dumpErrors(pipelines.errors(), "pipelines: ");
+		CHECK(executor.errors().empty());
+
+		executor.clear();
+		pipelines.clear();
+		engine.destroyBuffer(probe);
+		engine.destroyBuffer(back);
+		engine.destroyRenderTarget(out);
+	}
+	engine.shutdown();
+	std::filesystem::remove_all(root);
+	const auto problems = log.problems();
+	for (const auto& s2 : problems)
+		MESSAGE("D3D12: ", s2);
 	CHECK(problems.empty());
 }
 

@@ -549,7 +549,27 @@ private:
 				m_passes.push_back(std::move(e));
 			}
 		}
+		resolveAutoLoad();
 		m_uses.resize(m_passes.size());
+	}
+
+	// load = Auto を決める: 前のパスが同じ所 (リソース、mip、スライス) を書いていれば Load、なければ Clear
+	void resolveAutoLoad()
+	{
+		auto overlaps = [](const IndexValue& a, uint32_t an, const IndexValue& b, uint32_t bn) {
+			return a.all() || b.all() || (a.value < b.value + static_cast<int32_t>(bn) && b.value < a.value + static_cast<int32_t>(an));
+		};
+		for (size_t ei = 0; ei < m_passes.size(); ++ei)
+			for (auto& out : m_passes[ei].d.outputs)
+			{
+				if (out.load != LoadOp::Auto || (out.as != Access::RTV && out.as != Access::DSV))
+					continue;
+				bool written = false;
+				for (size_t k = 0; k < ei && !written; ++k)
+					for (const auto& o : m_passes[k].d.outputs)
+						written |= o.res == out.res && overlaps(o.mip, o.mipCount, out.mip, out.mipCount) && overlaps(o.slice, o.sliceCount, out.slice, out.sliceCount);
+				out.load = written ? LoadOp::Load : LoadOp::Clear;
+			}
 	}
 
 	// ---- 3. 検証と、パスごとの使い方 ----
@@ -740,6 +760,8 @@ private:
 			// load
 			if (output && r.load == LoadOp::Clear && r.as != Access::RTV && r.as != Access::DSV)
 				error(refPath + ".load", "clear は RTV / DSV だけで使えます");
+			if (output && r.load == LoadOp::Auto)   // RTV / DSV の auto は resolveAutoLoad で決まっている
+				error(refPath + ".load", "auto は RTV / DSV だけで使えます");
 
 			// bind
 			if (needsBind(p.type, r.as))

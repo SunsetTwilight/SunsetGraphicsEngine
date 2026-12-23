@@ -359,6 +359,7 @@ Graph
 | ブルームの縮小 / 拡大、mip の生成 | mip を持つテクスチャ、入出力の `mip`、`repeat` で mip ごとにパスを並べる (読む mip と書く mip が違えば、同じテクスチャを同じパスで読み書きしてよい) |
 | TAA、SSR / ボリュメトリックの時間方向の積み上げ | `history: true` のリソース。`name@prev` で前フレームの内容を読む |
 | 半透明、デカール、アウトライン | 深度を `DSVRead` で読みながら RTV に重ねて描く (`load: load`) |
+| いくつかのパスを 1 つの出力に重ねる | どのパスも `load: auto`。最初に書くパスだけがクリアし、あとのパスは残す (パスの順序や有無が変わってもよい)。深度も同じリソースを `auto` で共有する |
 | MSAA | サンプル数を持つテクスチャ、Copy のパスの `ResolveSrc` / `ResolveDst` |
 | GPU 主導の描画 | `content` の `drawIndirect` / `dispatchIndirect` (引数バッファは入力の `IndirectArgs`) |
 | フォーマットの読み替え (sRGB、深度を R32 で読む) | 入出力の `format` (ビューのフォーマット) |
@@ -467,7 +468,7 @@ C++ の静的ライブラリ。エンジンの公開 API (C++ ラッパー) だ�
 | `Executor` | 一時リソースのプール (大きさ / フォーマット / 使い方が同じものを再利用し、3 フレーム使わなければ破棄)、バリアの発行 (一時リソースは毎フレーム最初に作成時の状態へ戻す)、出力の設定とクリア、ビューポート / シザー、bind どおりのテーブル / ルート CBV / ルート定数、内容 (drawList / fullscreen / dispatch / drawIndirect / dispatchIndirect / custom / コピー / MSAA の解決)、パスごとのイベントとタイムスタンプ (4 フレームのリングで読み出す) |
 | アプリとの境界 | `FrameInputs` (基準の大きさ、`$` のリソース、`IDrawListProvider`)。`$backbuffer` などは `ImportedResource` (IRenderTarget / IDepthStencil / v2 テクスチャ / バッファ) で渡す |
 | 一時リソース | テクスチャは常に SRV 付きで作る (DSVRead の DepthRead はシェーダーから読める状態を含むので、DSV だけで使う深度でも必要。M3d で見つけて修正) |
-| 制限 | サブリソース単位のバリアになるグラフ、`history` / `@prev`、IRenderTarget で渡した出力とグラフのテクスチャを同じパスに混ぜること、Sampler のテーブル (静的サンプラーを使う) は、まだ実行できない (`record` がエラーを返す)。必要になった時点 (ブルームや TAA を使うとき) で対応する |
+| 制限 | サブリソース単位のバリアになるグラフ、`history` / `@prev`、Sampler のテーブル (静的サンプラーを使う) は、まだ実行できない (`record` がエラーを返す)。必要になった時点 (ブルームや TAA を使うとき) で対応する |
 | サンプル | `samples/rendergraph` (`GfxGraphSample`): `assets/graphs/deferred.json` (G-Buffer → ライティング → 合成) を描く。Debug + デバッグレイヤー + GBV で D3D12 のメッセージ 0 件 (通常 / リサイズ / 最小化 / 復帰)。GPU 時間を 120 フレームごとに出力する (RTX 3060 Laptop の Release で 3 パス合計 約 0.17 ms) |
 | テスト | `tests/test_rendergraph_exec.cpp` (`gfx_tests_render`、GPU / WARP): パイプラインのアセットの JSON と診断、Compute (ルート定数 + UAV) → MRT と深度 → 4 枚を SRV で読んで合成、一時リソースの再利用と大きさの変更、出力のフォーマットごとのパイプライン、GPU 時間、渡していないインポートと読めないアセットのエラー、D3D12 のメッセージ 0 件 |
 

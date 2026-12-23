@@ -416,6 +416,43 @@ TEST_CASE("レンダーグラフ: 未接続の入力 / 出力 (定義名だけ�
 	}
 }
 
+TEST_CASE("レンダーグラフ: load = auto は、最初に書くパスだけクリアし、あとのパスは重ねる")
+{
+	const char* text = R"json({
+	  "resources": { "depth": { "format": "D32_Float", "size": { "relative": 1 } } },
+	  "passes": [
+	    { "name": "Off", "enabled": false, "type": "Raster", "pipeline": "p.json", "content": { "fullscreen": true },
+	      "outputs": [ { "res": "$backbuffer", "as": "RTV0", "load": "auto" } ] },
+	    { "name": "A", "type": "Raster", "pipeline": "p.json", "content": { "fullscreen": true },
+	      "outputs": [ { "res": "$backbuffer", "as": "RTV0", "load": "auto" }, { "res": "depth", "as": "DSV", "load": "auto" } ] },
+	    { "name": "B", "type": "Raster", "pipeline": "p.json", "content": { "fullscreen": true },
+	      "outputs": [ { "res": "$backbuffer", "as": "RTV0", "load": "auto" }, { "res": "depth", "as": "DSV", "load": "auto" } ] }
+	  ]
+	})json";
+	const GraphDesc g = load(text);
+	CHECK(g.passes[1].outputs[0].load == LoadOp::Auto);
+	GraphDesc again;
+	REQUIRE(graphFromString(graphToString(g), again));
+	CHECK(again == g);
+
+	const CompiledGraph c = compile(g);
+	dump(c);
+	REQUIRE(c.ok);
+	CHECK(c.warnings().empty());
+	REQUIRE(c.passes.size() == 2);   // 無効なパスは数えない
+	for (size_t i = 0; i < 2; ++i)
+	{
+		CHECK(c.passes[0].desc.outputs[i].load == LoadOp::Clear);
+		CHECK(c.passes[1].desc.outputs[i].load == LoadOp::Load);
+	}
+
+	// UAV には使えない
+	const GraphDesc uav = load(R"json({ "resources": { "t": { "format": "R8G8B8A8_Unorm", "size": { "relative": 1 } } },
+	  "passes": [ { "name": "C", "type": "Compute", "pipeline": "c.json", "keep": true, "content": { "dispatch": [ 1, 1, 1 ] },
+	                "outputs": [ { "res": "t", "as": "UAV", "load": "auto", "bind": { "param": 0 } } ] } ] })json");
+	CHECK_FALSE(compile(uav).ok);
+}
+
 TEST_CASE("レンダーグラフ: 検証のエラー")
 {
 	SUBCASE("宣言していないリソース / 同じ名前のパス")

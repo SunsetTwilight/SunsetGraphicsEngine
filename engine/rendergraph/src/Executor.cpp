@@ -564,14 +564,10 @@ bool Executor::Impl::setTargets(ICommandBuffer* cb, const CompiledPass& pass, st
 	targets.numRenderTargets = static_cast<uint32_t>(rtvs.size());
 	w = h = 0;
 
-	if (anyLegacy)
+	if (anyLegacy && allLegacy)
 	{
-		// アプリが IRenderTarget / IDepthStencil で渡した出力 (バックバッファなど)
-		if (!allLegacy)
-		{
-			self.error("passes[" + pass.name + "]: アプリが IRenderTarget / IDepthStencil で渡した出力と、グラフのテクスチャを同じパスの出力に混ぜられません (M3b の実行の制限)");
-			return false;
-		}
+		// アプリが IRenderTarget / IDepthStencil で渡した出力 (バックバッファなど) だけのとき。
+		// グラフのテクスチャと混ぜるとき (バックバッファ + グラフの深度など) は、下でビューを作って使う
 		if (dsv.ref && dsv.ref->as == Access::DSVRead)
 		{
 			self.error("passes[" + pass.name + "]: IDepthStencil で渡した深度は DSVRead に使えません (ImportedResource::texture で渡してください)");
@@ -607,6 +603,22 @@ bool Executor::Impl::setTargets(ICommandBuffer* cb, const CompiledPass& pass, st
 	auto makeView = [&](const Target& t, GfxViewType type, bool readOnly, GfxFormat& fmt) -> ViewHandle {
 		Res& r = *t.r;
 		const Range g = rangeOf(*t.ref, r.info->mips, r.info->layers);
+		if (legacy(t.r))
+		{
+			const bool color = r.imp.renderTarget != nullptr;
+			if (color != (type == GfxViewType::RTV))
+			{
+				self.error("passes[" + pass.name + "]: '" + t.ref->res + "' は " + (color ? "IRenderTarget なので深度には使えません" : "IDepthStencil なので色の出力には使えません"));
+				return {};
+			}
+			fmt = t.ref->viewFormat != GfxFormat::Unknown ? t.ref->viewFormat
+			    : gfxToFormat(color ? r.imp.renderTarget->getFormat() : r.imp.depthStencil->getFormat());
+			if (w == 0) { w = r.width; h = r.height; }
+			ViewKey k{ type, GfxViewDimension::Texture2D, 0, 1, 0, 1, fmt, readOnly };
+			const ViewHandle v = createTextureView(r.ref, k, t.ref->res.c_str());
+			if (v.valid()) frameViews.push_back(v);
+			return v;
+		}
 		if (r.imported)
 		{
 			if (!r.imp.texture.valid() || t.ref->viewFormat == GfxFormat::Unknown)
@@ -644,14 +656,27 @@ bool Executor::Impl::setTargets(ICommandBuffer* cb, const CompiledPass& pass, st
 		if (!dsvView.valid()) { self.error("passes[" + pass.name + "]: '" + dsv.ref->res + "' の DSV を作れません"); return false; }
 		targets.dsvFormat = fmt;
 		if (dsv.r->desc) targets.sampleCount = dsv.r->desc->sampleCount;
+		// D3D12 は、色と深度の大きさがそろっていないと描けない
+		auto sizeOf = [&](const Target& t) {
+			const Range g = rangeOf(*t.ref, t.r->info->mips, t.r->info->layers);
+			return std::pair{ std::max(1u, t.r->width >> g.m0), std::max(1u, t.r->height >> g.m0) };
+		};
+		if (!rtvs.empty() && !(rtvs[0].r->imported && !legacy(rtvs[0].r)) && !(dsv.r->imported && !legacy(dsv.r)))
+			if (const auto a = sizeOf(rtvs[0]), b = sizeOf(dsv); a != b)
+			{
+				self.error("passes[" + pass.name + "]: 色の出力 '" + rtvs[0].ref->res + "' (" + std::to_string(a.first) + "x" + std::to_string(a.second)
+				           + ") と深度 '" + dsv.ref->res + "' (" + std::to_string(b.first) + "x" + std::to_string(b.second) + ") の大きさが違います");
+				return false;
+			}
 	}
 	cb->setRenderTargetViews(static_cast<uint32_t>(rtvViews.size()), rtvViews.data(), dsvView);
 	for (size_t i = 0; i < rtvs.size(); ++i)
 		if (rtvs[i].ref->load == LoadOp::Clear)
 		{
-			const float zero[4] = { 0, 0, 0, 0 };
+			const float zero[4]  = { 0, 0, 0, 0 };
+			const float black[4] = { 0, 0, 0, 1 };   // アプリの出力 (上の、混ぜないときと同じ)
 			const ResourceDesc* rd = rtvs[i].r->desc;
-			cb->clearRenderTargetView(rtvViews[i], rd && rd->clear.hasColor ? rd->clear.color : zero);
+			cb->clearRenderTargetView(rtvViews[i], rd && rd->clear.hasColor ? rd->clear.color : legacy(rtvs[i].r) ? black : zero);
 		}
 	if (dsv.r && dsv.ref->as == Access::DSV && dsv.ref->load == LoadOp::Clear)
 	{

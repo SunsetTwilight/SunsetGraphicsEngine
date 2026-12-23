@@ -67,6 +67,7 @@ const char* nameOf(LoadOp v)
 	case LoadOp::Load:     return "load";
 	case LoadOp::Clear:    return "clear";
 	case LoadOp::DontCare: return "dontCare";
+	case LoadOp::Auto:     return "auto";
 	}
 	return "?";
 }
@@ -99,7 +100,7 @@ bool parse(const std::string& s, Access& out)
 }
 bool parse(const std::string& s, LoadOp& out)
 {
-	for (LoadOp v : { LoadOp::Load, LoadOp::Clear, LoadOp::DontCare })
+	for (LoadOp v : { LoadOp::Load, LoadOp::Clear, LoadOp::DontCare, LoadOp::Auto })
 		if (s == nameOf(v)) { out = v; return true; }
 	return false;
 }
