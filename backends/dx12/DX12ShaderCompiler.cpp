@@ -3,6 +3,7 @@
 // ============================================================
 
 #include "DX12ShaderCompiler.h"
+#include "DX12Utils.h"
 
 #include "gfx/schema/GfxText.h"
 #include <atomic>
@@ -167,7 +168,7 @@ bool DX12ShaderCompiler::compile(const GfxShaderDesc& desc, const char* profile,
 	storage.reserve(16 + desc.defineCount * 2 + desc.includeDirCount * 2);
 	auto push = [&](std::wstring s) { storage.push_back(std::move(s)); };
 
-	push(desc.sourceName && *desc.sourceName ? widen(desc.sourceName) : std::wstring(L"shader.hlsl"));
+	push(widen(nameOr(desc.sourceName, "shader.hlsl")));
 	if (desc.entryPoint && *desc.entryPoint) {
 		push(L"-E");
 		push(widen(desc.entryPoint));

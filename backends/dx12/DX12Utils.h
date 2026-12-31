@@ -13,6 +13,12 @@
 //  ヘルパー関数
 // ============================================================
 
+// 名前が nullptr か空文字なら fallback (デバッグ名やファイル名を、ログやリソースの名前に出すとき)
+inline const char* nameOr(const char* name, const char* fallback = "unnamed")
+{
+	return name && *name ? name : fallback;
+}
+
 // PixelFormat → DXGI_FORMAT 変換
 inline DXGI_FORMAT toDXGI(PixelFormat fmt)
 {

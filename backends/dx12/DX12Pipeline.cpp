@@ -279,7 +279,7 @@ namespace
 {
 	void reportPipelineError(DX12DeviceImpl* dev, const char* name, const std::string& what)
 	{
-		const std::string text = "pipeline (" + std::string(name && *name ? name : "unnamed") + "): " + what;
+		const std::string text = "pipeline (" + std::string(nameOr(name)) + "): " + what;
 		dev->emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, text.c_str());
 	}
 }
@@ -489,7 +489,7 @@ PipelineHandle DX12DeviceImpl::createGraphicsPipeline(const GfxGraphicsPipelineD
 	auto layoutIt = m_bindingLayouts.find(d.bindingLayout.id);
 	if (layoutIt == m_bindingLayouts.end()) {
 		fprintf(stderr, "[GfxEngine] createGraphicsPipeline: bindingLayout が無効です (%s)\n",
-			d.debugName ? d.debugName : "unnamed");
+			nameOr(d.debugName));
 		return {};
 	}
 

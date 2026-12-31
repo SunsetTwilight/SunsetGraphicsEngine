@@ -65,7 +65,7 @@ bool DX12DeviceImpl::updateShader(ShaderHandle h, const GfxShaderDesc* desc)
 		if (!pso) {
 			std::swap(it->second, next);   // 元に戻す
 			emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_SHADER_COMPILE,
-				("updateShader: " + gfxText(GfxMsg::ShaderKeptPipeline, (desc->sourceName ? desc->sourceName : "unnamed"))).c_str());
+				("updateShader: " + gfxText(GfxMsg::ShaderKeptPipeline, nameOr(desc->sourceName))).c_str());
 			return false;
 		}
 		rebuilt.emplace_back(impl, std::move(pso));

@@ -962,7 +962,7 @@ void DX12DeviceImpl::reportShaderMessages(const char* what, const char* name, co
 	if (messages.empty() && !failed) {
 		return;
 	}
-	const std::string file = name && *name ? name : "unnamed";
+	const std::string file = nameOr(name);
 	std::string text = failed ? gfxText(GfxMsg::ShaderCompileFailed, what, file) : gfxText(GfxMsg::ShaderWarnings, what, file);
 	if (!messages.empty()) {
 		text += "\n" + messages;
@@ -1358,7 +1358,7 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildComputePSO(
 {
 	auto report = [&](const std::string& what)
 	{
-		const std::string text = "pipeline (" + std::string(desc.debugName ? desc.debugName : "unnamed") + "): " + what;
+		const std::string text = "pipeline (" + std::string(nameOr(desc.debugName)) + "): " + what;
 		dev->emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, text.c_str());
 	};
 	const DX12ShadRes* cs = desc.cs.valid() ? dev->getShadRes(desc.cs.id) : nullptr;
@@ -1391,7 +1391,7 @@ PipelineHandle DX12DeviceImpl::createComputePipeline(const GfxComputePipelineDes
 	auto layoutIt = m_bindingLayouts.find(d.bindingLayout.id);
 	if (layoutIt == m_bindingLayouts.end()) {
 		fprintf(stderr, "[GfxEngine] createComputePipeline: bindingLayout が無効です (%s)\n",
-			d.debugName ? d.debugName : "unnamed");
+			nameOr(d.debugName));
 		return {};
 	}
 

@@ -93,7 +93,7 @@ TextureHandle DX12DeviceImpl::createTextureResource(const GfxTextureResourceDesc
 	const bool usageUAV = (d.usage & GfxTextureUsage::UnorderedAccess) != GfxTextureUsage::None;
 	const bool msaa     = d.sampleCount > 1;
 	const bool cube     = d.dimension == GfxTextureDimension::TextureCube;
-	const char* name    = d.debugName ? d.debugName : "unnamed";
+	const char* name    = nameOr(d.debugName);
 
 	if (d.width == 0 || d.height == 0 || d.depthOrArraySize == 0 || d.sampleCount == 0) {
 		fprintf(stderr, "[GfxEngine] createTextureResource: サイズ / サンプル数が 0 です (%s)\n", name);
@@ -333,7 +333,7 @@ ViewHandle DX12DeviceImpl::createView(const GfxViewDesc* src)
 	if (!readVersionedDesc(src, d, "createView")) {
 		return {};
 	}
-	const char* name = d.debugName ? d.debugName : "unnamed";
+	const char* name = nameOr(d.debugName);
 
 	DX12ViewRes view;
 	DXGI_FORMAT defaultFmt = DXGI_FORMAT_UNKNOWN;
