@@ -30,127 +30,127 @@
 
 namespace Gfx::Rg
 {
-// アプリが渡すリソース ($ で始まる名前)。使い方に合うものを 1 つ以上入れる
-struct ImportedResource
-{
-	IRenderTarget* renderTarget = nullptr;   // RTV、SRV (asTexture)。バックバッファなど
-	IDepthStencil* depthStencil = nullptr;   // DSV、SRV (asTexture)
-	TextureHandle  texture;                  // v2 のテクスチャ (SRV / UAV / RTV / DSV のビューを作れる)
-	BufferHandle   buffer;                   // バッファ
-
-	static ImportedResource fromRenderTarget(IRenderTarget* rt) { ImportedResource r; r.renderTarget = rt; return r; }
-	static ImportedResource fromDepthStencil(IDepthStencil* ds) { ImportedResource r; r.depthStencil = ds; return r; }
-	static ImportedResource fromTexture(TextureHandle t)        { ImportedResource r; r.texture = t; return r; }
-	static ImportedResource fromBuffer(BufferHandle b)          { ImportedResource r; r.buffer = b; return r; }
-};
-
-// パスの記録中の情報 (IDrawListProvider に渡す)
-struct DrawContext
-{
-	ICommandBuffer*     cb     = nullptr;
-	const CompiledPass* pass   = nullptr;
-	uint32_t            width  = 0;   // 出力の大きさ (出力がなければ基準の大きさ)
-	uint32_t            height = 0;
-	// Raster のパスの出力のフォーマット。アプリが別のパイプライン (マテリアルなど) に切り替えるときは、
-	// PipelineLibrary::graphics(パス, targets) でこの出力に合う PSO を作る
-	PipelineTargets     targets;
-
-	const std::string& passName() const { return pass->name; }
-	const std::string& view()     const { return pass->desc.view; }
-	// 定数の出どころ (source) をつなぐルートパラメーターの番号。なければ -1
-	int32_t paramOf(const std::string& source) const
+	// アプリが渡すリソース ($ で始まる名前)。使い方に合うものを 1 つ以上入れる
+	struct ImportedResource
 	{
-		for (const auto& c : pass->desc.constants) {
-			if (c.source == source) {
-				return c.bind.param;
+		IRenderTarget* renderTarget = nullptr;   // RTV、SRV (asTexture)。バックバッファなど
+		IDepthStencil* depthStencil = nullptr;   // DSV、SRV (asTexture)
+		TextureHandle  texture;                  // v2 のテクスチャ (SRV / UAV / RTV / DSV のビューを作れる)
+		BufferHandle   buffer;                   // バッファ
+
+		static ImportedResource fromRenderTarget(IRenderTarget* rt) { ImportedResource r; r.renderTarget = rt; return r; }
+		static ImportedResource fromDepthStencil(IDepthStencil* ds) { ImportedResource r; r.depthStencil = ds; return r; }
+		static ImportedResource fromTexture(TextureHandle t)        { ImportedResource r; r.texture = t; return r; }
+		static ImportedResource fromBuffer(BufferHandle b)          { ImportedResource r; r.buffer = b; return r; }
+	};
+
+	// パスの記録中の情報 (IDrawListProvider に渡す)
+	struct DrawContext
+	{
+		ICommandBuffer*     cb     = nullptr;
+		const CompiledPass* pass   = nullptr;
+		uint32_t            width  = 0;   // 出力の大きさ (出力がなければ基準の大きさ)
+		uint32_t            height = 0;
+		// Raster のパスの出力のフォーマット。アプリが別のパイプライン (マテリアルなど) に切り替えるときは、
+		// PipelineLibrary::graphics(パス, targets) でこの出力に合う PSO を作る
+		PipelineTargets     targets;
+
+		const std::string& passName() const { return pass->name; }
+		const std::string& view()     const { return pass->desc.view; }
+		// 定数の出どころ (source) をつなぐルートパラメーターの番号。なければ -1
+		int32_t paramOf(const std::string& source) const
+		{
+			for (const auto& c : pass->desc.constants) {
+				if (c.source == source) {
+					return c.bind.param;
+				}
 			}
+			return -1;
 		}
-		return -1;
-	}
-};
+	};
 
-// アプリが実装する: シーンの描画と、名前で参照する定数バッファ
-class IDrawListProvider
-{
-public:
-	virtual ~IDrawListProvider() = default;
+	// アプリが実装する: シーンの描画と、名前で参照する定数バッファ
+	class IDrawListProvider
+	{
+	public:
+		virtual ~IDrawListProvider() = default;
 
-	// content.drawList のパスで呼ぶ。パイプライン、出力、bind した入力と定数は設定済み。
-	// 頂点 / インデックスバッファと、オブジェクトごとの定数を設定して描く
-	virtual void draw(const DrawListQuery& query, const DrawContext& ctx) = 0;
+		// content.drawList のパスで呼ぶ。パイプライン、出力、bind した入力と定数は設定済み。
+		// 頂点 / インデックスバッファと、オブジェクトごとの定数を設定して描く
+		virtual void draw(const DrawListQuery& query, const DrawContext& ctx) = 0;
 
-	// constants の source (inline 以外) に対応する定数バッファ。無効なハンドルを返したら、
-	// Executor はバインドしない (draw の中でアプリが ctx.paramOf(source) に設定する)
-	virtual BufferHandle constants(const std::string& source, const DrawContext& ctx) { (void)source; (void)ctx; return {}; }
+		// constants の source (inline 以外) に対応する定数バッファ。無効なハンドルを返したら、
+		// Executor はバインドしない (draw の中でアプリが ctx.paramOf(source) に設定する)
+		virtual BufferHandle constants(const std::string& source, const DrawContext& ctx) { (void)source; (void)ctx; return {}; }
 
-	// content.custom のパスで呼ぶ
-	virtual void custom(const std::string& name, const DrawContext& ctx) { (void)name; (void)ctx; }
-};
+		// content.custom のパスで呼ぶ
+		virtual void custom(const std::string& name, const DrawContext& ctx) { (void)name; (void)ctx; }
+	};
 
-struct FrameInputs
-{
-	uint32_t                                width  = 0;   // 比率で指定したテクスチャの基準の大きさ
-	uint32_t                                height = 0;
-	std::map<std::string, ImportedResource> imports;      // "$backbuffer" → ...
-	IDrawListProvider*                      provider = nullptr;
-};
+	struct FrameInputs
+	{
+		uint32_t                                width  = 0;   // 比率で指定したテクスチャの基準の大きさ
+		uint32_t                                height = 0;
+		std::map<std::string, ImportedResource> imports;      // "$backbuffer" → ...
+		IDrawListProvider*                      provider = nullptr;
+	};
 
-// 最後の record でグラフのリソースに使ったテクスチャ (リソースビューアー用)
-struct RecordedTexture
-{
-	TextureHandle    handle;
-	GfxFormat        format    = GfxFormat::Unknown;
-	TextureDimension dimension = TextureDimension::Tex2D;
-	uint32_t         width = 0, height = 0, depth = 1, mips = 1, layers = 1, samples = 1;
-	GfxResourceState finalState = GfxResourceState::Common;   // 最後のパスのあとの状態 (サブリソース 0)
-};
+	// 最後の record でグラフのリソースに使ったテクスチャ (リソースビューアー用)
+	struct RecordedTexture
+	{
+		TextureHandle    handle;
+		GfxFormat        format    = GfxFormat::Unknown;
+		TextureDimension dimension = TextureDimension::Tex2D;
+		uint32_t         width = 0, height = 0, depth = 1, mips = 1, layers = 1, samples = 1;
+		GfxResourceState finalState = GfxResourceState::Common;   // 最後のパスのあとの状態 (サブリソース 0)
+	};
 
-struct PassTiming
-{
-	std::string name;
-	double      gpuMs = 0.0;
-};
+	struct PassTiming
+	{
+		std::string name;
+		double      gpuMs = 0.0;
+	};
 
-class Executor
-{
-public:
-	Executor(GraphicsEngine& engine, PipelineLibrary& pipelines);
-	~Executor();
-	Executor(const Executor&)            = delete;
-	Executor& operator=(const Executor&) = delete;
+	class Executor
+	{
+	public:
+		Executor(GraphicsEngine& engine, PipelineLibrary& pipelines);
+		~Executor();
+		Executor(const Executor&)            = delete;
+		Executor& operator=(const Executor&) = delete;
 
-	// graph をコンパイルした結果 compiled を cb (begin 済み) に記録する。
-	// 記録できない内容があれば、何も記録せずに false を返す (理由は errors())
-	bool record(ICommandBuffer* cb, const GraphDesc& graph, const CompiledGraph& compiled, const FrameInputs& in);
+		// graph をコンパイルした結果 compiled を cb (begin 済み) に記録する。
+		// 記録できない内容があれば、何も記録せずに false を返す (理由は errors())
+		bool record(ICommandBuffer* cb, const GraphDesc& graph, const CompiledGraph& compiled, const FrameInputs& in);
 
-	// 最後に読めたフレームのパスごとの GPU 時間 (数フレーム遅れる)。全体は totalGpuMs()
-	const std::vector<PassTiming>& timings() const { return m_timings; }
-	double                         totalGpuMs() const { return m_totalMs; }
+		// 最後に読めたフレームのパスごとの GPU 時間 (数フレーム遅れる)。全体は totalGpuMs()
+		const std::vector<PassTiming>& timings() const { return m_timings; }
+		double                         totalGpuMs() const { return m_totalMs; }
 
-	// 最後の record でリソース name に使った一時テクスチャ。インポート / バッファ / 使われていなければ false。
-	// ハンドルは次の record まで有効 (同じコマンドバッファのあとに記録して読むこと。状態は finalState)
-	bool recordedTexture(const std::string& name, RecordedTexture& out) const;
+		// 最後の record でリソース name に使った一時テクスチャ。インポート / バッファ / 使われていなければ false。
+		// ハンドルは次の record まで有効 (同じコマンドバッファのあとに記録して読むこと。状態は finalState)
+		bool recordedTexture(const std::string& name, RecordedTexture& out) const;
 
-	// 一時リソースとビューをすべて破棄する (リサイズの後は自動で作り直すので不要)
-	void clear();
+		// 一時リソースとビューをすべて破棄する (リサイズの後は自動で作り直すので不要)
+		void clear();
 
-	// 一時リソースの数 (テスト / 統計用)
-	size_t pooledTextures() const;
-	size_t pooledBuffers() const;
+		// 一時リソースの数 (テスト / 統計用)
+		size_t pooledTextures() const;
+		size_t pooledBuffers() const;
 
-	// エラーの記録 (同じものは 1 回だけ)
-	const std::vector<std::string>& errors() const { return m_errors; }
-	void                            clearErrors()  { m_errors.clear(); m_errorSet.clear(); }
+		// エラーの記録 (同じものは 1 回だけ)
+		const std::vector<std::string>& errors() const { return m_errors; }
+		void                            clearErrors()  { m_errors.clear(); m_errorSet.clear(); }
 
-private:
-	struct Impl;
-	std::unique_ptr<Impl>    m_impl;
-	std::vector<PassTiming>  m_timings;
-	double                   m_totalMs = 0.0;
-	std::vector<std::string> m_errors;
-	std::vector<std::string> m_errorSet;
+	private:
+		struct Impl;
+		std::unique_ptr<Impl>    m_impl;
+		std::vector<PassTiming>  m_timings;
+		double                   m_totalMs = 0.0;
+		std::vector<std::string> m_errors;
+		std::vector<std::string> m_errorSet;
 
-	friend struct Impl;
-	void error(const std::string& text);
-};
+		friend struct Impl;
+		void error(const std::string& text);
+	};
 } // namespace Gfx::Rg

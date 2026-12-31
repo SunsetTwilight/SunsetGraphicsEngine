@@ -25,21 +25,21 @@ namespace rg = Gfx::Rg;
 
 namespace
 {
-void writeFile(const std::filesystem::path& p, const std::string& text)
-{
-	std::filesystem::create_directories(p.parent_path());
-	std::ofstream f(p, std::ios::binary);
-	f << text;
-}
+	void writeFile(const std::filesystem::path& p, const std::string& text)
+	{
+		std::filesystem::create_directories(p.parent_path());
+		std::ofstream f(p, std::ios::binary);
+		f << text;
+	}
 
-const char* k_FillCS = R"hlsl(
+	const char* k_FillCS = R"hlsl(
 cbuffer Fill : register(b0) { float4 gColor; };
 RWTexture2D<float4> gOut : register(u0);
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID) { gOut[id.xy] = gColor; }
 )hlsl";
 
-const char* k_FullscreenVS = R"hlsl(
+	const char* k_FullscreenVS = R"hlsl(
 float4 main(uint id : SV_VertexID) : SV_Position
 {
 	float2 uv = float2((id << 1) & 2, id & 2);
@@ -47,12 +47,12 @@ float4 main(uint id : SV_VertexID) : SV_Position
 }
 )hlsl";
 
-const char* k_MrtPS = R"hlsl(
+	const char* k_MrtPS = R"hlsl(
 struct MRT { float4 a : SV_Target0; float4 b : SV_Target1; };
 MRT main() { MRT o; o.a = float4(0, 1, 0, 1); o.b = float4(0, 0, 1, 1); return o; }
 )hlsl";
 
-const char* k_ShowPS = R"hlsl(
+	const char* k_ShowPS = R"hlsl(
 Texture2D        gImg   : register(t0);
 Texture2D        gA     : register(t1);
 Texture2D        gB     : register(t2);
@@ -64,7 +64,7 @@ float4 main(float4 pos : SV_Position) : SV_Target
 }
 )hlsl";
 
-const char* k_FillPipeline = R"json({
+	const char* k_FillPipeline = R"json({
   "type": "compute",
   "shaders": { "cs": { "file": "shaders/fill.cs.hlsl" } },
   "layout": {
@@ -76,13 +76,13 @@ const char* k_FillPipeline = R"json({
   }
 })json";
 
-const char* k_MrtPipeline = R"json({
+	const char* k_MrtPipeline = R"json({
   "shaders": { "vs": { "file": "shaders/fullscreen.vs.hlsl" }, "ps": { "file": "shaders/mrt.ps.hlsl" } },
   "layout": {},
   "state": { "rasterizerState": { "cullMode": "None" } }
 })json";
 
-const char* k_ShowPipeline = R"json({
+	const char* k_ShowPipeline = R"json({
   "shaders": { "vs": { "file": "shaders/fullscreen.vs.hlsl" }, "ps": { "file": "shaders/show.ps.hlsl" } },
   "layout": {
     "parameters": [ { "parameterType": "DescriptorTable", "shaderVisibility": "Pixel", "firstRange": 0, "numRanges": 1 } ],
@@ -93,7 +93,7 @@ const char* k_ShowPipeline = R"json({
   "state": { "rasterizerState": { "cullMode": "None" }, "depthStencilState": { "depthEnable": false, "depthWriteMask": "Zero" } }
 })json";
 
-const char* k_Graph = R"json({
+	const char* k_Graph = R"json({
   "resources": {
     "img":   { "format": "R16G16B16A16_Float", "size": { "width": 256, "height": 256 } },
     "a":     { "format": "R8G8B8A8_Unorm",     "size": { "relative": 1.0 }, "clear": { "color": [ 1, 0, 0, 1 ] } },
@@ -120,20 +120,20 @@ const char* k_Graph = R"json({
   ]
 })json";
 
-const char* k_DepthOnlyPipeline = R"json({
+	const char* k_DepthOnlyPipeline = R"json({
   "shaders": { "vs": { "file": "shaders/fullscreen.vs.hlsl" } },
   "layout": {},
   "state": { "rasterizerState": { "cullMode": "None" } }
 })json";
 
-const char* k_OverlayPipeline = R"json({
+	const char* k_OverlayPipeline = R"json({
   "shaders": { "vs": { "file": "shaders/fullscreen.vs.hlsl" }, "ps": { "file": "shaders/solid.ps.hlsl" } },
   "layout": {},
   "state": { "rasterizerState": { "cullMode": "None" }, "depthStencilState": { "depthFunc": "LessEqual", "depthWriteMask": "Zero" } }
 })json";
 
-// 深度を DSV と DSVRead だけで使う (SRV で読まない) グラフ
-const char* k_DepthReadGraph = R"json({
+	// 深度を DSV と DSVRead だけで使う (SRV で読まない) グラフ
+	const char* k_DepthReadGraph = R"json({
   "resources": { "depth": { "format": "D32_Float", "size": { "relative": 1.0 }, "clear": { "depth": 1.0 } } },
   "passes": [
     { "name": "Z", "type": "Raster", "pipeline": "pipelines/depthonly.json",
@@ -144,31 +144,31 @@ const char* k_DepthReadGraph = R"json({
   ]
 })json";
 
-std::filesystem::path writeAssets()
-{
-	const auto root = std::filesystem::temp_directory_path() / "gfx_tests_rendergraph_exec";
-	std::filesystem::remove_all(root);
-	writeFile(root / "shaders" / "fill.cs.hlsl", k_FillCS);
-	writeFile(root / "shaders" / "fullscreen.vs.hlsl", k_FullscreenVS);
-	writeFile(root / "shaders" / "mrt.ps.hlsl", k_MrtPS);
-	writeFile(root / "shaders" / "show.ps.hlsl", k_ShowPS);
-	writeFile(root / "pipelines" / "fill.json", k_FillPipeline);
-	writeFile(root / "pipelines" / "mrt.json", k_MrtPipeline);
-	writeFile(root / "pipelines" / "show.json", k_ShowPipeline);
-	writeFile(root / "shaders" / "solid.ps.hlsl", "float4 main() : SV_Target { return float4(1, 1, 1, 1); }");
-	writeFile(root / "pipelines" / "depthonly.json", k_DepthOnlyPipeline);
-	writeFile(root / "pipelines" / "overlay.json", k_OverlayPipeline);
-	writeFile(root / "pipelines" / "broken.json", "{ \"shaders\": { \"vs\": { \"file\": 3 } }, \"state\": { \"rasterizerState\": { \"cullMode\": \"Sideways\" } } }");
-	return root;
-}
-
-void dumpErrors(const std::vector<std::string>& errors, const char* prefix)
-{
-	for (const auto& e : errors) {
-		const std::string line = std::string(prefix) + e;
-		MESSAGE(line);
+	std::filesystem::path writeAssets()
+	{
+		const auto root = std::filesystem::temp_directory_path() / "gfx_tests_rendergraph_exec";
+		std::filesystem::remove_all(root);
+		writeFile(root / "shaders" / "fill.cs.hlsl", k_FillCS);
+		writeFile(root / "shaders" / "fullscreen.vs.hlsl", k_FullscreenVS);
+		writeFile(root / "shaders" / "mrt.ps.hlsl", k_MrtPS);
+		writeFile(root / "shaders" / "show.ps.hlsl", k_ShowPS);
+		writeFile(root / "pipelines" / "fill.json", k_FillPipeline);
+		writeFile(root / "pipelines" / "mrt.json", k_MrtPipeline);
+		writeFile(root / "pipelines" / "show.json", k_ShowPipeline);
+		writeFile(root / "shaders" / "solid.ps.hlsl", "float4 main() : SV_Target { return float4(1, 1, 1, 1); }");
+		writeFile(root / "pipelines" / "depthonly.json", k_DepthOnlyPipeline);
+		writeFile(root / "pipelines" / "overlay.json", k_OverlayPipeline);
+		writeFile(root / "pipelines" / "broken.json", "{ \"shaders\": { \"vs\": { \"file\": 3 } }, \"state\": { \"rasterizerState\": { \"cullMode\": \"Sideways\" } } }");
+		return root;
 	}
-}
+
+	void dumpErrors(const std::vector<std::string>& errors, const char* prefix)
+	{
+		for (const auto& e : errors) {
+			const std::string line = std::string(prefix) + e;
+			MESSAGE(line);
+		}
+	}
 } // namespace
 
 TEST_CASE("パイプラインのアセット: JSON の読み書きと診断")

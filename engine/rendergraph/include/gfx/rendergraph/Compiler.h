@@ -33,97 +33,97 @@
 
 namespace Gfx::Rg
 {
-struct Diagnostic
-{
-	enum class Severity { Error, Warning };
-	Severity    severity = Severity::Error;
-	std::string path;      // "passes[Lighting].inputs[0].bind"、繰り返しは "passes[Shadow[2]]..."
-	std::string message;
+	struct Diagnostic
+	{
+		enum class Severity { Error, Warning };
+		Severity    severity = Severity::Error;
+		std::string path;      // "passes[Lighting].inputs[0].bind"、繰り返しは "passes[Shadow[2]]..."
+		std::string message;
 
-	std::string text() const { return path.empty() ? message : path + ": " + message; }
-};
+		std::string text() const { return path.empty() ? message : path + ": " + message; }
+	};
 
-// パスの前に記録するバリア
-struct BarrierOp
-{
-	uint32_t         resource    = 0;   // CompiledGraph::resources の位置
-	GfxBarrierType   type        = GfxBarrierType::Transition;
-	GfxResourceState before      = GfxResourceState::Common;   // Tracked = エンジンの状態追跡の値 (インポート / 履歴の最初)
-	GfxResourceState after       = GfxResourceState::Common;
-	uint32_t         subresource = GFX_ALL_SUBRESOURCES;       // mip + slice * mipLevels (全体なら GFX_ALL_SUBRESOURCES)
-};
+	// パスの前に記録するバリア
+	struct BarrierOp
+	{
+		uint32_t         resource    = 0;   // CompiledGraph::resources の位置
+		GfxBarrierType   type        = GfxBarrierType::Transition;
+		GfxResourceState before      = GfxResourceState::Common;   // Tracked = エンジンの状態追跡の値 (インポート / 履歴の最初)
+		GfxResourceState after       = GfxResourceState::Common;
+		uint32_t         subresource = GFX_ALL_SUBRESOURCES;       // mip + slice * mipLevels (全体なら GFX_ALL_SUBRESOURCES)
+	};
 
-struct CompiledPass
-{
-	uint32_t               passIndex = 0;     // GraphDesc::passes の位置 (繰り返しは同じ位置)
-	std::string            name;              // 繰り返しは "Name[k]"
-	int32_t                iteration = -1;    // repeat の変数の値 (繰り返しでなければ -1)
-	PassDesc               desc;              // mip / slice / view の変数を値に置き換えた記述 (repeat / when は消してある)
-	std::vector<BarrierOp> barriers;          // このパスの前に記録する
-};
+	struct CompiledPass
+	{
+		uint32_t               passIndex = 0;     // GraphDesc::passes の位置 (繰り返しは同じ位置)
+		std::string            name;              // 繰り返しは "Name[k]"
+		int32_t                iteration = -1;    // repeat の変数の値 (繰り返しでなければ -1)
+		PassDesc               desc;              // mip / slice / view の変数を値に置き換えた記述 (repeat / when は消してある)
+		std::vector<BarrierOp> barriers;          // このパスの前に記録する
+	};
 
-struct ResourceInfo
-{
-	std::string      name;
-	ResourceKind     kind      = ResourceKind::Texture;
-	int32_t          descIndex = -1;    // GraphDesc::resources の位置 (宣言していないインポートは -1)
-	int32_t          historyOf = -1;    // name@prev のとき、元のリソースの CompiledGraph::resources の位置
-	uint32_t         mips      = 1;     // サブリソースの数 = mips * layers
-	uint32_t         layers    = 1;
-	int32_t          firstPass = -1;    // 最初に使う CompiledGraph::passes の位置 (使わなければ -1)
-	int32_t          lastPass  = -1;
-	GfxResourceState initialState = GfxResourceState::Common;   // 一時リソースを作るときの状態 (最初に使う状態)
-	GfxResourceState finalState   = GfxResourceState::Common;   // 最後のパスのあとの状態 (サブリソース 0)
-	bool             finalUniform = true;                       // 最後にすべてのサブリソースが同じ状態か
-	bool             written      = false;
+	struct ResourceInfo
+	{
+		std::string      name;
+		ResourceKind     kind      = ResourceKind::Texture;
+		int32_t          descIndex = -1;    // GraphDesc::resources の位置 (宣言していないインポートは -1)
+		int32_t          historyOf = -1;    // name@prev のとき、元のリソースの CompiledGraph::resources の位置
+		uint32_t         mips      = 1;     // サブリソースの数 = mips * layers
+		uint32_t         layers    = 1;
+		int32_t          firstPass = -1;    // 最初に使う CompiledGraph::passes の位置 (使わなければ -1)
+		int32_t          lastPass  = -1;
+		GfxResourceState initialState = GfxResourceState::Common;   // 一時リソースを作るときの状態 (最初に使う状態)
+		GfxResourceState finalState   = GfxResourceState::Common;   // 最後のパスのあとの状態 (サブリソース 0)
+		bool             finalUniform = true;                       // 最後にすべてのサブリソースが同じ状態か
+		bool             written      = false;
 
-	bool used() const     { return firstPass >= 0; }
-	bool imported() const { return kind == ResourceKind::Imported; }
-	bool isPrev() const   { return historyOf >= 0; }
-};
+		bool used() const     { return firstPass >= 0; }
+		bool imported() const { return kind == ResourceKind::Imported; }
+		bool isPrev() const   { return historyOf >= 0; }
+	};
 
-// 実行しないパス
-struct SkippedPass
-{
-	enum class Reason { Disabled, Condition, Culled, Unconnected };   // Unconnected: 未接続にできない入力 / 出力がある
-	std::string name;
-	uint32_t    passIndex = 0;
-	Reason      reason    = Reason::Culled;
-};
+	// 実行しないパス
+	struct SkippedPass
+	{
+		enum class Reason { Disabled, Condition, Culled, Unconnected };   // Unconnected: 未接続にできない入力 / 出力がある
+		std::string name;
+		uint32_t    passIndex = 0;
+		Reason      reason    = Reason::Culled;
+	};
 
-struct CompiledGraph
-{
-	bool                           ok = false;   // エラーがなければ true (警告はあってよい)
-	std::vector<CompiledPass>      passes;       // 実行する順
-	std::vector<SkippedPass>       skipped;      // 無効 / 条件が偽 / 結果に届かない (エディターでは灰色で表示する)
-	std::vector<ResourceInfo>      resources;    // 宣言したリソース + 参照されたインポートと name@prev
-	std::map<std::string, int64_t> parameters;   // 使ったパラメーターの値 (上書きを反映済み)
-	std::vector<Diagnostic>        diagnostics;
-	// 未接続の出力のためにコンパイラーが作ったテクスチャ ("<パス>.<定義名>")。ResourceInfo::descIndex は
-	// GraphDesc::resources の数から続けて数える (resourceDesc で引く)
-	std::vector<ResourceDesc>      generated;
+	struct CompiledGraph
+	{
+		bool                           ok = false;   // エラーがなければ true (警告はあってよい)
+		std::vector<CompiledPass>      passes;       // 実行する順
+		std::vector<SkippedPass>       skipped;      // 無効 / 条件が偽 / 結果に届かない (エディターでは灰色で表示する)
+		std::vector<ResourceInfo>      resources;    // 宣言したリソース + 参照されたインポートと name@prev
+		std::map<std::string, int64_t> parameters;   // 使ったパラメーターの値 (上書きを反映済み)
+		std::vector<Diagnostic>        diagnostics;
+		// 未接続の出力のためにコンパイラーが作ったテクスチャ ("<パス>.<定義名>")。ResourceInfo::descIndex は
+		// GraphDesc::resources の数から続けて数える (resourceDesc で引く)
+		std::vector<ResourceDesc>      generated;
 
-	std::vector<Diagnostic>  errors() const;
-	// リソースの記述 (宣言したもの、作ったもの)。宣言していないインポートは nullptr
-	const ResourceDesc*      resourceDesc(const GraphDesc& graph, const ResourceInfo& info) const;
-	std::vector<Diagnostic>  warnings() const;
-	const ResourceInfo*      findResource(const std::string& name) const;
-	int32_t                  indexOfPass(const std::string& name) const;   // passes の位置 (なければ -1)
-	std::vector<std::string> skippedNames(SkippedPass::Reason reason) const;
-};
+		std::vector<Diagnostic>  errors() const;
+		// リソースの記述 (宣言したもの、作ったもの)。宣言していないインポートは nullptr
+		const ResourceDesc*      resourceDesc(const GraphDesc& graph, const ResourceInfo& info) const;
+		std::vector<Diagnostic>  warnings() const;
+		const ResourceInfo*      findResource(const std::string& name) const;
+		int32_t                  indexOfPass(const std::string& name) const;   // passes の位置 (なければ -1)
+		std::vector<std::string> skippedNames(SkippedPass::Reason reason) const;
+	};
 
-struct CompileOptions
-{
-	// パイプラインのアセット → バインディングレイアウト。nullptr を返したら、そのパスの bind は詳しく確かめない
-	std::function<const GfxBindingLayoutDesc*(const std::string& pipeline)> bindingLayout;
+	struct CompileOptions
+	{
+		// パイプラインのアセット → バインディングレイアウト。nullptr を返したら、そのパスの bind は詳しく確かめない
+		std::function<const GfxBindingLayoutDesc*(const std::string& pipeline)> bindingLayout;
 
-	// パラメーターの上書き (bool は 0 / 1)
-	std::map<std::string, int64_t> parameters;
-};
+		// パラメーターの上書き (bool は 0 / 1)
+		std::map<std::string, int64_t> parameters;
+	};
 
-CompiledGraph compile(const GraphDesc& graph, const CompileOptions& options = {});
+	CompiledGraph compile(const GraphDesc& graph, const CompileOptions& options = {});
 
-// パスの種類と使い方から、必要なリソースの状態を返す
-GfxResourceState requiredState(PassType type, Access access);
-bool             isDepthFormat(GfxFormat format);
+	// パスの種類と使い方から、必要なリソースの状態を返す
+	GfxResourceState requiredState(PassType type, Access access);
+	bool             isDepthFormat(GfxFormat format);
 } // namespace Gfx::Rg

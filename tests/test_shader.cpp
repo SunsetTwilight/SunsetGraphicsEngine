@@ -17,41 +17,41 @@ namespace fs = std::filesystem;
 
 namespace
 {
-const GfxShaderVariable* findVariable(const GfxShaderReflection& r, const char* name)
-{
-	for (uint32_t i = 0; i < r.variableCount; ++i) {
-		if (std::strcmp(r.variables[i].name, name) == 0) {
-			return &r.variables[i];
+	const GfxShaderVariable* findVariable(const GfxShaderReflection& r, const char* name)
+	{
+		for (uint32_t i = 0; i < r.variableCount; ++i) {
+			if (std::strcmp(r.variables[i].name, name) == 0) {
+				return &r.variables[i];
+			}
 		}
+		return nullptr;
 	}
-	return nullptr;
-}
 
-// テスト用の一時フォルダ (終了時に削除する)
-struct TempDir
-{
-	fs::path path;
-	TempDir()
+	// テスト用の一時フォルダ (終了時に削除する)
+	struct TempDir
 	{
-		path = fs::temp_directory_path() / ("gfx_tests_shader_" + std::to_string(std::random_device{}()));
-		fs::remove_all(path);
-		fs::create_directories(path);
-	}
-	~TempDir()
-	{
-		std::error_code ec;
-		fs::remove_all(path, ec);
-	}
-	fs::path write(const fs::path& rel, const std::string& text) const
-	{
-		const fs::path p = path / rel;
-		fs::create_directories(p.parent_path());
-		std::ofstream(p, std::ios::binary) << text;
-		return p;
-	}
-};
+		fs::path path;
+		TempDir()
+		{
+			path = fs::temp_directory_path() / ("gfx_tests_shader_" + std::to_string(std::random_device{}()));
+			fs::remove_all(path);
+			fs::create_directories(path);
+		}
+		~TempDir()
+		{
+			std::error_code ec;
+			fs::remove_all(path, ec);
+		}
+		fs::path write(const fs::path& rel, const std::string& text) const
+		{
+			const fs::path p = path / rel;
+			fs::create_directories(p.parent_path());
+			std::ofstream(p, std::ios::binary) << text;
+			return p;
+		}
+	};
 
-const char* k_ReflectPS = R"hlsl(
+	const char* k_ReflectPS = R"hlsl(
 struct Light
 {
 	float3 dir;
@@ -85,12 +85,12 @@ Out main(float4 pos : SV_Position, float2 uv : TEXCOORD0)
 }
 )hlsl";
 
-const char* k_ReflectVS = R"hlsl(
+	const char* k_ReflectVS = R"hlsl(
 struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; uint id : SV_VertexID; };
 float4 main(VSIn i) : SV_Position { return float4(i.pos + i.uv.xyx + i.id, 1); }
 )hlsl";
 
-const char* k_ReflectCS = R"hlsl(
+	const char* k_ReflectCS = R"hlsl(
 RWByteAddressBuffer gOut : register(u0);
 [numthreads(8, 4, 1)]
 void main(uint3 id : SV_DispatchThreadID) { gOut.Store(id.x * 4, id.y); }

@@ -23,7 +23,7 @@ using namespace GfxTest;
 
 namespace
 {
-const char* k_VS = R"hlsl(
+	const char* k_VS = R"hlsl(
 float4 main(uint id : SV_VertexID) : SV_Position
 {
 	float2 uv = float2((id << 1) & 2, id & 2);
@@ -31,7 +31,7 @@ float4 main(uint id : SV_VertexID) : SV_Position
 }
 )hlsl";
 
-const char* k_PS = R"hlsl(
+	const char* k_PS = R"hlsl(
 cbuffer Color : register(b0) { float4 gColor; };
 float4 main() : SV_Target { return gColor; }
 )hlsl";

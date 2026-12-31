@@ -25,7 +25,7 @@ namespace fs = std::filesystem;
 
 namespace
 {
-const char* k_VS = R"hlsl(
+	const char* k_VS = R"hlsl(
 float4 main(uint id : SV_VertexID) : SV_Position
 {
 	float2 uv = float2((id << 1) & 2, id & 2);
@@ -33,141 +33,141 @@ float4 main(uint id : SV_VertexID) : SV_Position
 }
 )hlsl";
 
-const char* k_PS_A = R"hlsl(
+	const char* k_PS_A = R"hlsl(
 cbuffer A : register(b0) { float4 gColor; };
 float4 main() : SV_Target { return gColor; }
 )hlsl";
 
-const char* k_PS_B = R"hlsl(
+	const char* k_PS_B = R"hlsl(
 cbuffer B : register(b0) { float4 gTint; float gScale; };
 float4 main() : SV_Target { return gTint * gScale; }
 )hlsl";
 
-// 頂点シェーダーが出力しない TEXCOORD を入力にする (パイプラインを作れない)
-const char* k_PS_Incompatible = R"hlsl(
+	// 頂点シェーダーが出力しない TEXCOORD を入力にする (パイプラインを作れない)
+	const char* k_PS_Incompatible = R"hlsl(
 float4 main(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target { return float4(uv, 0, 1); }
 )hlsl";
 
-struct Fixture
-{
-	MessageLog          log;
-	GraphicsEngine      engine;
-	IRenderTarget*      rt     = nullptr;
-	BindingLayoutHandle layout;
-	ShaderHandle        vs, ps;
-	PipelineHandle      pipe;
-	BufferHandle        cbuf;
-
-	Fixture()
+	struct Fixture
 	{
-		REQUIRE_MESSAGE(engine.init(makeConfig(log, "gfx_tests_reload")), engine.lastError());
-		rt = engine.createRenderTarget({ 64, 64, PixelFormat::RGBA8_UNORM, 1, false, true, { 0, 0, 0, 1 }, "ReloadRT" });
-		REQUIRE(rt != nullptr);
+		MessageLog          log;
+		GraphicsEngine      engine;
+		IRenderTarget*      rt     = nullptr;
+		BindingLayoutHandle layout;
+		ShaderHandle        vs, ps;
+		PipelineHandle      pipe;
+		BufferHandle        cbuf;
 
-		ShaderDesc vsDesc; vsDesc.stage = ShaderStage::Vertex;   vsDesc.source = k_VS;
-		ShaderDesc psDesc; psDesc.stage = ShaderStage::Fragment; psDesc.source = k_PS_A; psDesc.sourceName = "ps_a.hlsl";
-		vs = engine.compileShader(vsDesc);
-		ps = engine.compileShader(psDesc);
-		REQUIRE(vs.valid());
-		REQUIRE(ps.valid());
-
-		GfxBindingLayoutDesc layoutDesc;
-		layoutDesc.addRootDescriptor(GfxRootParameterType::CBV, 0, 0, GfxShaderVisibility::Pixel);
-		layout = engine.createBindingLayout(layoutDesc);
-		REQUIRE(layout.valid());
-
-		pipe = engine.createPipeline(makeDesc());
-		REQUIRE(pipe.valid());
-
-		cbuf = engine.createBuffer({ 256, BufferUsage::Uniform });
-		REQUIRE(cbuf.valid());
-		const float data[8] = { 1, 0, 0, 1, 0.5f, 0, 0, 0 };
-		REQUIRE(engine.updateBuffer(cbuf, data, sizeof(data)));
-	}
-
-	~Fixture()
-	{
-		engine.destroyBuffer(cbuf);
-		engine.destroyPipeline(pipe);
-		engine.destroyBindingLayout(layout);
-		engine.destroyShader(vs);
-		engine.destroyShader(ps);
-		engine.destroyRenderTarget(rt);
-		engine.shutdown();
-	}
-
-	GfxGraphicsPipelineDesc makeDesc() const
-	{
-		GfxGraphicsPipelineDesc d;
-		d.bindingLayout                    = layout;
-		d.vs                               = vs;
-		d.ps                               = ps;
-		d.rasterizerState.cullMode         = GfxCullMode::None;
-		d.depthStencilState.depthEnable    = false;
-		d.depthStencilState.depthWriteMask = GfxDepthWriteMask::Zero;
-		d.numRenderTargets                 = 1;
-		d.rtvFormats[0]                    = GfxFormat::R8G8B8A8_Unorm;
-		d.debugName                        = "ReloadPipeline";
-		return d;
-	}
-
-	// パイプラインで 1 回描画する (作り直した PSO が使えることの確認)
-	void draw(PipelineHandle p)
-	{
-		ICommandBuffer* cb = engine.allocCommandBuffer();
-		REQUIRE(cb != nullptr);
-		cb->begin();
-		cb->setRenderTargets(1, &rt, nullptr, true, false);
-		cb->bindPipeline(p);
-		cb->bindUniformBuffer(cbuf, 0);
-		cb->drawFullscreen();
-		cb->end();
-		engine.submitCommandBuffers({ cb });
-		cb->release();
-	}
-};
-
-bool sameDesc(const GfxGraphicsPipelineDesc& a, const GfxGraphicsPipelineDesc& b)
-{
-	return GfxJsonDetail::structEquals(gfxStructInfo<GfxGraphicsPipelineDesc>(), &a, &b);
-}
-
-std::string cbufferName(GraphicsEngine& engine, ShaderHandle h)
-{
-	auto r = std::make_unique<GfxShaderReflection>();
-	if (!engine.getShaderReflection(h, *r) || r->cbufferCount == 0) {
-		return {};
-	}
-	return r->cbuffers[0].name;
-}
-
-struct TempDir
-{
-	fs::path path;
-	TempDir()
-	{
-		path = fs::temp_directory_path() / ("gfx_tests_reload_" + std::to_string(std::random_device{}()));
-		fs::create_directories(path);
-	}
-	~TempDir()
-	{
-		std::error_code ec;
-		fs::remove_all(path, ec);
-	}
-	// 書き込み、更新時刻を確実に変える (ファイルシステムの時刻の分解能に依存しないように)。
-	// 過去の時刻にする (今の時刻に近いと、ShaderLibrary がコンパイル中の変更とみなすことがある)
-	void write(const fs::path& rel, const std::string& text)
-	{
-		const fs::path p = path / rel;
-		fs::create_directories(p.parent_path());
+		Fixture()
 		{
-			std::ofstream(p, std::ios::binary | std::ios::trunc) << text;
+			REQUIRE_MESSAGE(engine.init(makeConfig(log, "gfx_tests_reload")), engine.lastError());
+			rt = engine.createRenderTarget({ 64, 64, PixelFormat::RGBA8_UNORM, 1, false, true, { 0, 0, 0, 1 }, "ReloadRT" });
+			REQUIRE(rt != nullptr);
+
+			ShaderDesc vsDesc; vsDesc.stage = ShaderStage::Vertex;   vsDesc.source = k_VS;
+			ShaderDesc psDesc; psDesc.stage = ShaderStage::Fragment; psDesc.source = k_PS_A; psDesc.sourceName = "ps_a.hlsl";
+			vs = engine.compileShader(vsDesc);
+			ps = engine.compileShader(psDesc);
+			REQUIRE(vs.valid());
+			REQUIRE(ps.valid());
+
+			GfxBindingLayoutDesc layoutDesc;
+			layoutDesc.addRootDescriptor(GfxRootParameterType::CBV, 0, 0, GfxShaderVisibility::Pixel);
+			layout = engine.createBindingLayout(layoutDesc);
+			REQUIRE(layout.valid());
+
+			pipe = engine.createPipeline(makeDesc());
+			REQUIRE(pipe.valid());
+
+			cbuf = engine.createBuffer({ 256, BufferUsage::Uniform });
+			REQUIRE(cbuf.valid());
+			const float data[8] = { 1, 0, 0, 1, 0.5f, 0, 0, 0 };
+			REQUIRE(engine.updateBuffer(cbuf, data, sizeof(data)));
 		}
-		fs::last_write_time(p, m_base + std::chrono::seconds(++m_tick));
+
+		~Fixture()
+		{
+			engine.destroyBuffer(cbuf);
+			engine.destroyPipeline(pipe);
+			engine.destroyBindingLayout(layout);
+			engine.destroyShader(vs);
+			engine.destroyShader(ps);
+			engine.destroyRenderTarget(rt);
+			engine.shutdown();
+		}
+
+		GfxGraphicsPipelineDesc makeDesc() const
+		{
+			GfxGraphicsPipelineDesc d;
+			d.bindingLayout                    = layout;
+			d.vs                               = vs;
+			d.ps                               = ps;
+			d.rasterizerState.cullMode         = GfxCullMode::None;
+			d.depthStencilState.depthEnable    = false;
+			d.depthStencilState.depthWriteMask = GfxDepthWriteMask::Zero;
+			d.numRenderTargets                 = 1;
+			d.rtvFormats[0]                    = GfxFormat::R8G8B8A8_Unorm;
+			d.debugName                        = "ReloadPipeline";
+			return d;
+		}
+
+		// パイプラインで 1 回描画する (作り直した PSO が使えることの確認)
+		void draw(PipelineHandle p)
+		{
+			ICommandBuffer* cb = engine.allocCommandBuffer();
+			REQUIRE(cb != nullptr);
+			cb->begin();
+			cb->setRenderTargets(1, &rt, nullptr, true, false);
+			cb->bindPipeline(p);
+			cb->bindUniformBuffer(cbuf, 0);
+			cb->drawFullscreen();
+			cb->end();
+			engine.submitCommandBuffers({ cb });
+			cb->release();
+		}
+	};
+
+	bool sameDesc(const GfxGraphicsPipelineDesc& a, const GfxGraphicsPipelineDesc& b)
+	{
+		return GfxJsonDetail::structEquals(gfxStructInfo<GfxGraphicsPipelineDesc>(), &a, &b);
 	}
-	int m_tick = 0;
-	const fs::file_time_type m_base = fs::file_time_type::clock::now() - std::chrono::hours(24);
-};
+
+	std::string cbufferName(GraphicsEngine& engine, ShaderHandle h)
+	{
+		auto r = std::make_unique<GfxShaderReflection>();
+		if (!engine.getShaderReflection(h, *r) || r->cbufferCount == 0) {
+			return {};
+		}
+		return r->cbuffers[0].name;
+	}
+
+	struct TempDir
+	{
+		fs::path path;
+		TempDir()
+		{
+			path = fs::temp_directory_path() / ("gfx_tests_reload_" + std::to_string(std::random_device{}()));
+			fs::create_directories(path);
+		}
+		~TempDir()
+		{
+			std::error_code ec;
+			fs::remove_all(path, ec);
+		}
+		// 書き込み、更新時刻を確実に変える (ファイルシステムの時刻の分解能に依存しないように)。
+		// 過去の時刻にする (今の時刻に近いと、ShaderLibrary がコンパイル中の変更とみなすことがある)
+		void write(const fs::path& rel, const std::string& text)
+		{
+			const fs::path p = path / rel;
+			fs::create_directories(p.parent_path());
+			{
+				std::ofstream(p, std::ios::binary | std::ios::trunc) << text;
+			}
+			fs::last_write_time(p, m_base + std::chrono::seconds(++m_tick));
+		}
+		int m_tick = 0;
+		const fs::file_time_type m_base = fs::file_time_type::clock::now() - std::chrono::hours(24);
+	};
 } // namespace
 
 TEST_CASE("パイプライン: 記述子を取得し、変更して作り直せる")

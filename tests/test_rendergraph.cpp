@@ -16,8 +16,8 @@ using namespace Gfx::Rg;
 
 namespace
 {
-// 設計ドキュメントのディファードの例 (G-Buffer → ライティング)
-const char* k_Deferred = R"json({
+	// 設計ドキュメントのディファードの例 (G-Buffer → ライティング)
+	const char* k_Deferred = R"json({
   "version": 1,
   "resources": {
     "gbAlbedo": { "format": "R8G8B8A8_Unorm",     "size": { "relative": 1.0 } },
@@ -41,75 +41,75 @@ const char* k_Deferred = R"json({
   ]
 })json";
 
-GraphDesc load(const char* text)
-{
-	GraphDesc g;
-	GfxJsonDiagnostics diag;
-	const bool ok = graphFromString(text, g, &diag);
-	for (const auto& e : diag.errors) { MESSAGE("json error: ", e); }
-	for (const auto& w : diag.warnings) { MESSAGE("json warning: ", w); }
-	REQUIRE(ok);
-	return g;
-}
+	GraphDesc load(const char* text)
+	{
+		GraphDesc g;
+		GfxJsonDiagnostics diag;
+		const bool ok = graphFromString(text, g, &diag);
+		for (const auto& e : diag.errors) { MESSAGE("json error: ", e); }
+		for (const auto& w : diag.warnings) { MESSAGE("json warning: ", w); }
+		REQUIRE(ok);
+		return g;
+	}
 
-bool hasDiag(const CompiledGraph& c, Diagnostic::Severity sev, const std::string& pathPrefix, const std::string& fragment = {})
-{
-	for (const auto& d : c.diagnostics) {
-		if (d.severity == sev && d.path.rfind(pathPrefix, 0) == 0 && (fragment.empty() || d.message.find(fragment) != std::string::npos)) {
-			return true;
+	bool hasDiag(const CompiledGraph& c, Diagnostic::Severity sev, const std::string& pathPrefix, const std::string& fragment = {})
+	{
+		for (const auto& d : c.diagnostics) {
+			if (d.severity == sev && d.path.rfind(pathPrefix, 0) == 0 && (fragment.empty() || d.message.find(fragment) != std::string::npos)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void dump(const CompiledGraph& c)
+	{
+		for (const auto& d : c.diagnostics) {
+			const std::string line = std::string(d.severity == Diagnostic::Severity::Error ? "error: " : "warning: ") + d.text();
+			MESSAGE(line);
 		}
 	}
-	return false;
-}
 
-void dump(const CompiledGraph& c)
-{
-	for (const auto& d : c.diagnostics) {
-		const std::string line = std::string(d.severity == Diagnostic::Severity::Error ? "error: " : "warning: ") + d.text();
-		MESSAGE(line);
+	std::vector<std::string> order(const CompiledGraph& c)
+	{
+		std::vector<std::string> out;
+		for (const auto& p : c.passes) { out.push_back(p.name); }
+		return out;
 	}
-}
 
-std::vector<std::string> order(const CompiledGraph& c)
-{
-	std::vector<std::string> out;
-	for (const auto& p : c.passes) { out.push_back(p.name); }
-	return out;
-}
-
-const BarrierOp* findBarrier(const CompiledGraph& c, const std::string& pass, const std::string& res)
-{
-	const int32_t pi = c.indexOfPass(pass);
-	if (pi < 0) { return nullptr; }
-	for (const auto& b : c.passes[static_cast<size_t>(pi)].barriers) {
-		if (c.resources[b.resource].name == res) {
-			return &b;
+	const BarrierOp* findBarrier(const CompiledGraph& c, const std::string& pass, const std::string& res)
+	{
+		const int32_t pi = c.indexOfPass(pass);
+		if (pi < 0) { return nullptr; }
+		for (const auto& b : c.passes[static_cast<size_t>(pi)].barriers) {
+			if (c.resources[b.resource].name == res) {
+				return &b;
+			}
 		}
+		return nullptr;
 	}
-	return nullptr;
-}
 
-// 小さなグラフを組み立てる
-PassResourceRef ref(const char* res, Access as, uint32_t rtv = 0, LoadOp load = LoadOp::Load, Binding bind = {})
-{
-	PassResourceRef r;
-	r.res = res; r.as = as; r.rtvIndex = rtv; r.load = load; r.bind = bind;
-	return r;
-}
-ResourceDesc tex(const char* name, GfxFormat fmt)
-{
-	ResourceDesc r;
-	r.name = name; r.format = fmt;
-	return r;
-}
-PassDesc raster(const char* name, std::vector<PassResourceRef> in, std::vector<PassResourceRef> out)
-{
-	PassDesc p;
-	p.name = name; p.type = PassType::Raster; p.pipeline = std::string("pipelines/") + name + ".json";
-	p.inputs = std::move(in); p.outputs = std::move(out);
-	p.content.kind = ContentKind::Fullscreen;
-	return p;
-}
+	// 小さなグラフを組み立てる
+	PassResourceRef ref(const char* res, Access as, uint32_t rtv = 0, LoadOp load = LoadOp::Load, Binding bind = {})
+	{
+		PassResourceRef r;
+		r.res = res; r.as = as; r.rtvIndex = rtv; r.load = load; r.bind = bind;
+		return r;
+	}
+	ResourceDesc tex(const char* name, GfxFormat fmt)
+	{
+		ResourceDesc r;
+		r.name = name; r.format = fmt;
+		return r;
+	}
+	PassDesc raster(const char* name, std::vector<PassResourceRef> in, std::vector<PassResourceRef> out)
+	{
+		PassDesc p;
+		p.name = name; p.type = PassType::Raster; p.pipeline = std::string("pipelines/") + name + ".json";
+		p.inputs = std::move(in); p.outputs = std::move(out);
+		p.content.kind = ContentKind::Fullscreen;
+		return p;
+	}
 } // namespace
 
 TEST_CASE("レンダーグラフ: JSON を読み、書き出して読み直すと同じになる")
@@ -578,34 +578,34 @@ TEST_CASE("レンダーグラフ: bind をバインディングレイアウト�
 // ============================================================
 namespace
 {
-// パスの前のバリアのうち、リソースに対するものをすべて返す
-std::vector<BarrierOp> barriersOf(const CompiledGraph& c, const std::string& pass, const std::string& res)
-{
-	std::vector<BarrierOp> out;
-	const int32_t pi = c.indexOfPass(pass);
-	if (pi < 0) { return out; }
-	for (const auto& b : c.passes[static_cast<size_t>(pi)].barriers) {
-		if (c.resources[b.resource].name == res) {
-			out.push_back(b);
+	// パスの前のバリアのうち、リソースに対するものをすべて返す
+	std::vector<BarrierOp> barriersOf(const CompiledGraph& c, const std::string& pass, const std::string& res)
+	{
+		std::vector<BarrierOp> out;
+		const int32_t pi = c.indexOfPass(pass);
+		if (pi < 0) { return out; }
+		for (const auto& b : c.passes[static_cast<size_t>(pi)].barriers) {
+			if (c.resources[b.resource].name == res) {
+				out.push_back(b);
+			}
 		}
+		return out;
 	}
-	return out;
-}
 
-// JSON に書き出して読み直しても同じになる
-void checkRoundTrip(const GraphDesc& g)
-{
-	const std::string text = graphToString(g);
-	GraphDesc again;
-	GfxJsonDiagnostics diag;
-	const bool ok = graphFromString(text, again, &diag);
-	for (const auto& e : diag.errors) { MESSAGE("json error: ", e); }
-	REQUIRE(ok);
-	CHECK(again == g);
-	CHECK(graphToString(again) == text);
-}
+	// JSON に書き出して読み直しても同じになる
+	void checkRoundTrip(const GraphDesc& g)
+	{
+		const std::string text = graphToString(g);
+		GraphDesc again;
+		GfxJsonDiagnostics diag;
+		const bool ok = graphFromString(text, again, &diag);
+		for (const auto& e : diag.errors) { MESSAGE("json error: ", e); }
+		REQUIRE(ok);
+		CHECK(again == g);
+		CHECK(graphToString(again) == text);
+	}
 
-const char* k_Cascades = R"json({
+	const char* k_Cascades = R"json({
   "parameters": { "cascades": 4 },
   "resources": {
     "shadowMap": { "format": "D32_Float", "size": { "width": 2048, "height": 2048 }, "array": 4, "clear": { "depth": 1.0 } }
@@ -622,7 +622,7 @@ const char* k_Cascades = R"json({
   ]
 })json";
 
-const char* k_Bloom = R"json({
+	const char* k_Bloom = R"json({
   "resources": {
     "bloom": { "format": "R11G11B10_Float", "size": { "relative": 0.5 }, "mips": 5 }
   },
@@ -644,7 +644,7 @@ const char* k_Bloom = R"json({
   ]
 })json";
 
-const char* k_Taa = R"json({
+	const char* k_Taa = R"json({
   "resources": {
     "taaColor": { "format": "R16G16B16A16_Float", "size": { "relative": 1.0 }, "history": true }
   },
@@ -661,7 +661,7 @@ const char* k_Taa = R"json({
   ]
 })json";
 
-const char* k_ForwardPlus = R"json({
+	const char* k_ForwardPlus = R"json({
   "resources": {
     "depth":     { "format": "D32_Float", "size": { "relative": 1.0 } },
     "lightGrid": { "kind": "buffer", "bytes": 65536 }
@@ -682,7 +682,7 @@ const char* k_ForwardPlus = R"json({
   ]
 })json";
 
-const char* k_Msaa = R"json({
+	const char* k_Msaa = R"json({
   "resources": {
     "sceneMS":    { "format": "R16G16B16A16_Float", "size": { "relative": 1.0 }, "samples": 4 },
     "depthMS":    { "format": "D32_Float",          "size": { "relative": 1.0 }, "samples": 4 },
@@ -703,7 +703,7 @@ const char* k_Msaa = R"json({
   ]
 })json";
 
-const char* k_Indirect = R"json({
+	const char* k_Indirect = R"json({
   "resources": {
     "dispatchArgs": { "kind": "buffer", "bytes": 64 }
   },
@@ -718,7 +718,7 @@ const char* k_Indirect = R"json({
   ]
 })json";
 
-const char* k_Conditional = R"json({
+	const char* k_Conditional = R"json({
   "parameters": { "ssao": true, "blurPasses": 2 },
   "resources": {
     "ao": { "format": "R8_Unorm", "size": { "relative": 0.5 } }
@@ -1078,20 +1078,20 @@ TEST_CASE("レンダーグラフ: ビューポートとサブリソースの検�
 // ============================================================
 namespace
 {
-void writeText(const std::filesystem::path& p, const std::string& text)
-{
-	std::filesystem::create_directories(p.parent_path());
-	std::ofstream f(p, std::ios::binary | std::ios::trunc);
-	f << text;
-}
+	void writeText(const std::filesystem::path& p, const std::string& text)
+	{
+		std::filesystem::create_directories(p.parent_path());
+		std::ofstream f(p, std::ios::binary | std::ios::trunc);
+		f << text;
+	}
 
-// 更新時刻を確実に進める (ファイルシステムの時刻の細かさに依らないように)
-void touchLater(const std::filesystem::path& p, int seconds)
-{
-	std::filesystem::last_write_time(p, std::filesystem::last_write_time(p) + std::chrono::seconds(seconds));
-}
+	// 更新時刻を確実に進める (ファイルシステムの時刻の細かさに依らないように)
+	void touchLater(const std::filesystem::path& p, int seconds)
+	{
+		std::filesystem::last_write_time(p, std::filesystem::last_write_time(p) + std::chrono::seconds(seconds));
+	}
 
-const char* k_Undeclared = R"json({
+	const char* k_Undeclared = R"json({
   "passes": [ { "name": "P", "type": "Raster", "pipeline": "p.json",
                 "inputs": [ { "res": "missing", "as": "SRV", "bind": { "param": 0 } } ],
                 "outputs": [ { "res": "$out", "as": "RTV0" } ], "content": { "fullscreen": true } } ]

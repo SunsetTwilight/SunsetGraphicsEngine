@@ -14,57 +14,57 @@
 
 namespace
 {
-// 文字列 → JSON → 記述子 (失敗したらテストを止める)
-template<typename T>
-T roundTrip(const T& in, const GfxJsonWriteOptions& wopts = {}, const GfxJsonReadOptions& ropts = {})
-{
-	const std::string text = gfxJsonStringify(gfxToJson(in, wopts));
-	GfxJson parsed;
-	std::string err;
-	REQUIRE_MESSAGE(gfxJsonParse(text, parsed, &err), err);
-	T out{};
-	GfxJsonDiagnostics diag;
-	const bool ok = gfxFromJson(parsed, out, &diag, ropts);
-	for (const auto& e : diag.errors)   { MESSAGE("error: ", e); }
-	for (const auto& w : diag.warnings) { MESSAGE("warning: ", w); }
-	REQUIRE(ok);
-	return out;
-}
+	// 文字列 → JSON → 記述子 (失敗したらテストを止める)
+	template<typename T>
+	T roundTrip(const T& in, const GfxJsonWriteOptions& wopts = {}, const GfxJsonReadOptions& ropts = {})
+	{
+		const std::string text = gfxJsonStringify(gfxToJson(in, wopts));
+		GfxJson parsed;
+		std::string err;
+		REQUIRE_MESSAGE(gfxJsonParse(text, parsed, &err), err);
+		T out{};
+		GfxJsonDiagnostics diag;
+		const bool ok = gfxFromJson(parsed, out, &diag, ropts);
+		for (const auto& e : diag.errors)   { MESSAGE("error: ", e); }
+		for (const auto& w : diag.warnings) { MESSAGE("warning: ", w); }
+		REQUIRE(ok);
+		return out;
+	}
 
-template<typename T>
-bool sameDesc(const T& a, const T& b)
-{
-	return GfxJsonDetail::structEquals(gfxStructInfo<T>(), &a, &b);
-}
+	template<typename T>
+	bool sameDesc(const T& a, const T& b)
+	{
+		return GfxJsonDetail::structEquals(gfxStructInfo<T>(), &a, &b);
+	}
 
-GfxGraphicsPipelineDesc makeNonDefaultPipeline()
-{
-	GfxGraphicsPipelineDesc d;
-	d.blendState.independentBlendEnable = true;
-	d.blendState.renderTarget[0].blendEnable = true;
-	d.blendState.renderTarget[0].srcBlend    = GfxBlend::SrcAlpha;
-	d.blendState.renderTarget[0].destBlend   = GfxBlend::InvSrcAlpha;
-	d.blendState.renderTarget[2].renderTargetWriteMask = GfxColorWriteMask::Red | GfxColorWriteMask::Blue;
-	d.rasterizerState.cullMode             = GfxCullMode::None;
-	d.rasterizerState.depthBias            = -12;
-	d.rasterizerState.slopeScaledDepthBias = 1.5f;
-	d.rasterizerState.depthBiasClamp       = 0.1f;
-	d.depthStencilState.depthFunc          = GfxCompareFunc::GreaterEqual;
-	d.depthStencilState.stencilEnable      = true;
-	d.depthStencilState.stencilWriteMask   = 0x0F;
-	d.depthStencilState.backFace.stencilPassOp = GfxStencilOp::IncrSat;
-	d.inputLayout.add("POSITION", 0, GfxFormat::R32G32B32_Float)
-	             .add("TEXCOORD", 1, GfxFormat::R16G16_Float, 1, 0, GfxInputClassification::PerInstance, 1);
-	d.primitiveTopologyType = GfxPrimitiveTopologyType::Line;
-	d.primitiveTopology     = GfxPrimitiveTopology::LineList;
-	d.numRenderTargets      = 3;
-	d.rtvFormats[0]         = GfxFormat::R16G16B16A16_Float;
-	d.rtvFormats[2]         = GfxFormat::R8G8B8A8_Unorm;
-	d.dsvFormat             = GfxFormat::D32_Float;
-	d.sampleMask            = 0x0000FFFFu;
-	d.flags                 = GfxPipelineStateFlags::ToolDebug;
-	return d;
-}
+	GfxGraphicsPipelineDesc makeNonDefaultPipeline()
+	{
+		GfxGraphicsPipelineDesc d;
+		d.blendState.independentBlendEnable = true;
+		d.blendState.renderTarget[0].blendEnable = true;
+		d.blendState.renderTarget[0].srcBlend    = GfxBlend::SrcAlpha;
+		d.blendState.renderTarget[0].destBlend   = GfxBlend::InvSrcAlpha;
+		d.blendState.renderTarget[2].renderTargetWriteMask = GfxColorWriteMask::Red | GfxColorWriteMask::Blue;
+		d.rasterizerState.cullMode             = GfxCullMode::None;
+		d.rasterizerState.depthBias            = -12;
+		d.rasterizerState.slopeScaledDepthBias = 1.5f;
+		d.rasterizerState.depthBiasClamp       = 0.1f;
+		d.depthStencilState.depthFunc          = GfxCompareFunc::GreaterEqual;
+		d.depthStencilState.stencilEnable      = true;
+		d.depthStencilState.stencilWriteMask   = 0x0F;
+		d.depthStencilState.backFace.stencilPassOp = GfxStencilOp::IncrSat;
+		d.inputLayout.add("POSITION", 0, GfxFormat::R32G32B32_Float)
+		             .add("TEXCOORD", 1, GfxFormat::R16G16_Float, 1, 0, GfxInputClassification::PerInstance, 1);
+		d.primitiveTopologyType = GfxPrimitiveTopologyType::Line;
+		d.primitiveTopology     = GfxPrimitiveTopology::LineList;
+		d.numRenderTargets      = 3;
+		d.rtvFormats[0]         = GfxFormat::R16G16B16A16_Float;
+		d.rtvFormats[2]         = GfxFormat::R8G8B8A8_Unorm;
+		d.dsvFormat             = GfxFormat::D32_Float;
+		d.sampleMask            = 0x0000FFFFu;
+		d.flags                 = GfxPipelineStateFlags::ToolDebug;
+		return d;
+	}
 } // namespace
 
 TEST_CASE("JSON: パースと文字列化")
