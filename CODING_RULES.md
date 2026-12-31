@@ -26,7 +26,7 @@ SunsetMathLib は単独のライブラリで、中では別の書き方でそろ
 ## 書式
 
 - 字下げはタブ (幅 4)。`namespace` の中は字下げしない
-- `if` / `else` / `for` / `while` / `switch` / `try` などの `{` は、同じ行に置く。`else` は `} else {` と書く
+- `if` / `else if` / `else` / `for` / `while` / `switch` / `try` などの `{` は、同じ行に置く。`}` のあとに続けて `} else if (…) {`、`} else {` と書く
 - 関数、型、`namespace` の `{` は次の行に置く。1 行で済む関数とラムダは同じ行でよい
 
 ```cpp
@@ -34,6 +34,8 @@ void Scene::update(float dt)
 {
 	if (!m_ready) {
 		load();
+	} else if (m_paused) {
+		wait();
 	} else {
 		step(dt);
 	}
