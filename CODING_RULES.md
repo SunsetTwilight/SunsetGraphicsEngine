@@ -25,10 +25,20 @@ SunsetMathLib は単独のライブラリで、中では別の書き方でそろ
 
 ## 書式
 
-- 字下げはタブ (幅 4)。`namespace` の中は字下げしない
+- 字下げはタブ (幅 4)。`namespace` の中も 1 段下げる。入れ子なら、その分だけ深くする
 - `if` / `else if` / `else` / `for` / `while` / `switch` / `try` などの `{` は、同じ行に置く。`}` のあとに続けて `} else if (…) {`、`} else {` と書く
 - `if` / `else if` / `else` / `for` / `while` には、中身が 1 文でも必ず `{}` を付ける。短いものは `if (!ok) { return false; }` と 1 行に書いてよい
 - 関数、型、`namespace` の `{` は次の行に置く。1 行で済む関数とラムダは同じ行でよい
+
+```cpp
+namespace Sunset::Asset
+{
+	namespace
+	{
+		constexpr ChunkTag k_Info = chunkTag("TXIN");
+	} // namespace
+} // namespace Sunset::Asset
+```
 
 ```cpp
 void Scene::update(float dt)
