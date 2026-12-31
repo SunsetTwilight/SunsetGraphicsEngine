@@ -426,7 +426,7 @@ namespace Gfx::Rg
 			for (const auto& b : p.barriers) {
 				if (b.subresource != GFX_ALL_SUBRESOURCES) {
 					self.error("passes[" + p.name + "]: '" + c.resources[b.resource].name
-					           + "' はサブリソースごとに状態が変わります。M3b の実行はサブリソース単位のバリアに対応していません");
+					           + "' はサブリソースごとに状態が変わります。今の実行はサブリソース単位のバリアに対応していません");
 					ok = false;
 				}
 			}
@@ -443,7 +443,7 @@ namespace Gfx::Rg
 				continue;
 			}
 			if (info.isPrev() || (r.desc && r.desc->history)) {
-				self.error("resources." + info.name + ": history / @prev は M3b の実行では使えません");
+				self.error("resources." + info.name + ": history / @prev は今の実行では使えません");
 				ok = false;
 				continue;
 			}
@@ -563,7 +563,7 @@ namespace Gfx::Rg
 		std::sort(rtvs.begin(), rtvs.end(), [](const Target& a, const Target& b) { return a.ref->rtvIndex < b.ref->rtvIndex; });
 		for (size_t i = 0; i < rtvs.size(); ++i) {
 			if (rtvs[i].ref->rtvIndex != i) {
-				self.error("passes[" + pass.name + "]: RTV の番号は 0 から順に使ってください (M3b の実行の制限)");
+				self.error("passes[" + pass.name + "]: RTV の番号は 0 から順に使ってください (今の実行の制限)");
 				return false;
 			}
 		}
@@ -731,7 +731,7 @@ namespace Gfx::Rg
 			std::vector<GfxDescriptor> d;
 			for (auto t : info.types) {
 				if (t == GfxDescriptorRangeType::Sampler) {
-					self.error(where + ": param " + std::to_string(param) + " は Sampler のテーブルです。M3b の実行では静的サンプラーを使ってください");
+					self.error(where + ": param " + std::to_string(param) + " は Sampler のテーブルです。今の実行では静的サンプラーを使ってください");
 					return nullptr;
 				}
 				d.push_back(nullDescriptor(t));
@@ -801,7 +801,7 @@ namespace Gfx::Rg
 				if (rp.parameterType == GfxRootParameterType::Constants32Bit) {
 					cb->setRootConstants(param, static_cast<uint32_t>(cr.values.size()), cr.values.data(), cr.bind.offset);
 				} else {
-					self.error(path + ": inline の値は、M3b の実行ではルート定数にだけつなげます");
+					self.error(path + ": inline の値は、今の実行ではルート定数にだけつなげます");
 				}
 				continue;
 			}

@@ -1,5 +1,5 @@
 // ============================================================
-//  レンダーグラフの実行 (M3b) とアセットの変更の反映 (M3c) のテスト: PipelineLibrary と Executor
+//  レンダーグラフの実行とアセットの変更の反映のテスト: PipelineLibrary と Executor
 //
 //  一時フォルダにパイプラインのアセットとシェーダーを書き、グラフ (Compute で UAV に書く →
 //  MRT と深度に描く → 全部を SRV で読んでオフスクリーンの RT に合成する) を数フレーム実行して、
@@ -297,7 +297,7 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 		CHECK(executor.errors().empty());
 		CHECK(pipelines.errors().empty());
 
-		// ---- アセットの変更の反映 (M3c) ----
+		// ---- アセットの変更の反映 ----
 		pipelines.setDebounce(std::chrono::milliseconds(0));
 		pipelines.setPollInterval(std::chrono::milliseconds(0));
 		const auto showFile = root / "pipelines" / "show.json";

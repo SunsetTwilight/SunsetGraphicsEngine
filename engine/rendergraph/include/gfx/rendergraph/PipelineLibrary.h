@@ -96,7 +96,7 @@ namespace Gfx::Rg
 		PipelineHandle      graphics(const std::string& path, const PipelineTargets& targets);
 		PipelineHandle      compute(const std::string& path);
 
-		// ---- 変更の反映 (M3c) ----
+		// ---- 変更の反映 ----
 		struct PollResult
 		{
 			std::vector<std::string> reloaded;   // 作り直したアセット
