@@ -11,7 +11,7 @@
 #include <filesystem>
 #include <system_error>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 class FileWatch
 {
@@ -60,4 +60,4 @@ private:
 	Clock::time_point     m_changedAt = {};
 	bool                  m_pending   = false;
 };
-} // namespace gfx::rg
+} // namespace Gfx::Rg

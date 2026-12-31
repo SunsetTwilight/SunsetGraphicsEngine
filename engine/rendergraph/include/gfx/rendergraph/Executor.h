@@ -28,7 +28,7 @@
 #include <string>
 #include <vector>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 // アプリが渡すリソース ($ で始まる名前)。使い方に合うものを 1 つ以上入れる
 struct ImportedResource
@@ -153,4 +153,4 @@ private:
 	friend struct Impl;
 	void error(const std::string& text);
 };
-} // namespace gfx::rg
+} // namespace Gfx::Rg

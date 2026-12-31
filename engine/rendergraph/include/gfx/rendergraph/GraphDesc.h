@@ -26,7 +26,7 @@
 #include <string>
 #include <vector>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 // ---- パラメーター ------------------------------------------
 
@@ -355,4 +355,4 @@ bool parse(const std::string& s, TextureDimension& out);
 // "i" / "i+1" / "i-1" / "3" の形の式 (JSON の文字列) を読む / 書く
 bool        parseIndexExpr(const std::string& s, IndexValue& out);
 std::string formatIndexExpr(const IndexValue& v);
-} // namespace gfx::rg
+} // namespace Gfx::Rg

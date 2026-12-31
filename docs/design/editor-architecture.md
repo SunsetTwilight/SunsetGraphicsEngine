@@ -487,7 +487,7 @@ C++ の静的ライブラリ。エンジンの公開 API (C++ ラッパー) だ�
 
 | 項目 | 内容 |
 |------|------|
-| ターゲット | `SunsetGraphicsEngine::rendergraph` (C++ の静的ライブラリ、名前空間 `gfx::rg`)。依存は `schema` だけ (M3a は GPU を使わない)。install / `find_package` に含める |
+| ターゲット | `SunsetGraphicsEngine::rendergraph` (C++ の静的ライブラリ、名前空間 `Gfx::Rg`)。依存は `schema` だけ (M3a は GPU を使わない)。install / `find_package` に含める |
 | データ | `GraphDesc.h`: パラメーター (bool / 整数)、リソース (テクスチャ / バッファ / インポート。テクスチャは 2D / キューブ / 3D、配列、mip、MSAA、`history`)、パス (Raster / Compute / Copy)、入出力 (`Access` (`ResolveSrc` / `ResolveDst` を含む)、`rtvIndex`、`LoadOp`、`bind`、`shaderName`、`mip` / `slice` とその数、ビューの `format`)、定数 (`source`、`bind`、inline の値)、内容 (drawList / fullscreen / dispatch / drawIndirect / dispatchIndirect / custom)、`view`、`viewport` / `scissor`、`repeat`、`when`、`order` / `after` / `keep` / `enabled` |
 | JSON | `GraphJson.h`: 上の形式のとおり。既定値の項目は書かない。読むときは型の違いをエラー、知らないキーを警告にし、診断に `passes[Lighting].inputs[0].bind` のようなパスを付ける。書き出しは安定している (読み直して書くと同じ文字列) |
 | コンパイル | `Compiler.h`: 展開 (パラメーターを `CompileOptions::parameters` で上書きし、`when` を評価して、`repeat` を `Name[k]` に展開する) → 検証 → 依存 (サブリソースごとの RAW / WAR / WAW と after) → カリング (インポートへの出力と keep から RAW をさかのぼる。`name@prev` を読むパスが残るなら `name` を書くパスも残す) → 順序 (order と宣言順で並べるトポロジカルソート。循環はエラー) → 寿命 → バリア (サブリソース単位。全体が同じ状態ならまとめる)。一時リソースは最初に使う状態で作る前提で最初のバリアを出さず、インポートと履歴は `Tracked` からの遷移を出す。UAV に続けて書くときは UAV バリアを出す。実行しないパスは理由 (無効 / 条件 / カリング) と一緒に `skipped` に入る |

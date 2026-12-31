@@ -20,7 +20,7 @@
 #include <string>
 #include <thread>
 
-using namespace gfxtest;
+using namespace GfxTest;
 namespace fs = std::filesystem;
 
 namespace
@@ -129,7 +129,7 @@ struct Fixture
 
 bool sameDesc(const GfxGraphicsPipelineDesc& a, const GfxGraphicsPipelineDesc& b)
 {
-	return gfx_json_detail::structEquals(gfxStructInfo<GfxGraphicsPipelineDesc>(), &a, &b);
+	return GfxJsonDetail::structEquals(gfxStructInfo<GfxGraphicsPipelineDesc>(), &a, &b);
 }
 
 std::string cbufferName(GraphicsEngine& engine, ShaderHandle h)

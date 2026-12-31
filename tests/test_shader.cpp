@@ -12,7 +12,7 @@
 #include <memory>
 #include <random>
 
-using namespace gfxtest;
+using namespace GfxTest;
 namespace fs = std::filesystem;
 
 namespace

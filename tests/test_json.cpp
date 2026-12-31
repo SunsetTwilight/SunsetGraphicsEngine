@@ -34,7 +34,7 @@ T roundTrip(const T& in, const GfxJsonWriteOptions& wopts = {}, const GfxJsonRea
 template<typename T>
 bool sameDesc(const T& a, const T& b)
 {
-	return gfx_json_detail::structEquals(gfxStructInfo<T>(), &a, &b);
+	return GfxJsonDetail::structEquals(gfxStructInfo<T>(), &a, &b);
 }
 
 GfxGraphicsPipelineDesc makeNonDefaultPipeline()
@@ -187,7 +187,7 @@ TEST_CASE("JSON: 登録されたすべての型が既定値で往復できる")
 			MESSAGE(name, ": ", e);
 		}
 		CHECK(diag.errors.empty());
-		CHECK(gfx_json_detail::structEquals(si, buf.data(), si->defaultValue));
+		CHECK(GfxJsonDetail::structEquals(si, buf.data(), si->defaultValue));
 
 		// 既定値なら何も書かない
 		CHECK(gfxStructToJson(si, si->defaultValue).size() == 0);

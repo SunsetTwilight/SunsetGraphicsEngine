@@ -7,7 +7,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 namespace
 {
@@ -1182,4 +1182,4 @@ void Executor::error(const std::string& text)
 	m_errorSet.push_back(text);
 	m_errors.push_back(text);
 }
-} // namespace gfx::rg
+} // namespace Gfx::Rg

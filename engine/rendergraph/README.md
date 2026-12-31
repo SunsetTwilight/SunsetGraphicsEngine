@@ -1,6 +1,6 @@
 # engine/rendergraph (Phase 3 / M3)
 
-ノード型のレンダーグラフです。ターゲットは `SunsetGraphicsEngine::rendergraph` (C++ の静的ライブラリ、名前空間 `gfx::rg`)。
+ノード型のレンダーグラフです。ターゲットは `SunsetGraphicsEngine::rendergraph` (C++ の静的ライブラリ、名前空間 `Gfx::Rg`)。
 
 設計は [docs/design/editor-architecture.md](../../docs/design/editor-architecture.md) の「Phase 3」と「M3 の詳細設計」を参照してください。
 
@@ -21,13 +21,13 @@
 ```cpp
 #include "gfx/rendergraph/RenderGraph.h"
 
-gfx::rg::GraphDesc graph;
+Gfx::Rg::GraphDesc graph;
 GfxJsonDiagnostics diag;
-if (!gfx::rg::graphFromString(text, graph, &diag)) { /* diag.errors */ }
+if (!Gfx::Rg::graphFromString(text, graph, &diag)) { /* diag.errors */ }
 
-gfx::rg::CompileOptions options;
+Gfx::Rg::CompileOptions options;
 options.bindingLayout = [&](const std::string& pipeline) -> const GfxBindingLayoutDesc* { /* パイプラインのアセットから */ };
-const gfx::rg::CompiledGraph compiled = gfx::rg::compile(graph, options);
+const Gfx::Rg::CompiledGraph compiled = Gfx::Rg::compile(graph, options);
 for (const auto& d : compiled.diagnostics) { /* d.text() */ }
 for (const auto& pass : compiled.passes) { /* pass.barriers を記録してからパスを実行する */ }
 ```
@@ -38,20 +38,20 @@ for (const auto& pass : compiled.passes) { /* pass.barriers を記録してか�
 #include "gfx/rendergraph/Executor.h"
 
 ShaderLibrary           shaders(engine);
-gfx::rg::PipelineLibrary pipelines(engine, shaders);
+Gfx::Rg::PipelineLibrary pipelines(engine, shaders);
 pipelines.setRoot("D:/project/assets");                 // pipelines/*.json と shaders/*.hlsl の基準
 
-gfx::rg::CompileOptions options;
+Gfx::Rg::CompileOptions options;
 options.bindingLayout = [&](const std::string& p) { return pipelines.bindingLayout(p); };
-const gfx::rg::CompiledGraph compiled = gfx::rg::compile(graph, options);
+const Gfx::Rg::CompiledGraph compiled = Gfx::Rg::compile(graph, options);
 
-gfx::rg::Executor executor(engine, pipelines);
+Gfx::Rg::Executor executor(engine, pipelines);
 // フレームごと
-gfx::rg::FrameInputs in;
+Gfx::Rg::FrameInputs in;
 in.width    = back->getWidth();
 in.height   = back->getHeight();
 in.provider = &scene;                                   // IDrawListProvider (drawList と名前の定数)
-in.imports["$backbuffer"] = gfx::rg::ImportedResource::fromRenderTarget(back);
+in.imports["$backbuffer"] = Gfx::Rg::ImportedResource::fromRenderTarget(back);
 cb->begin();
 executor.record(cb, graph, compiled, in);               // false なら executor.errors()
 cb->end();
@@ -67,7 +67,7 @@ engine.submitCommandBuffers({ cb });
 ```cpp
 #include "gfx/rendergraph/GraphAsset.h"
 
-gfx::rg::GraphAsset graph(root / "graphs/deferred.json");
+Gfx::Rg::GraphAsset graph(root / "graphs/deferred.json");
 graph.load(options);                                     // 失敗したら graph.messages()
 
 // フレームごと

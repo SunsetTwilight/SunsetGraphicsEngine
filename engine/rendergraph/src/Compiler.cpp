@@ -10,7 +10,7 @@
 #include <set>
 #include <unordered_map>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 // ============================================================
 //  公開の小さな関数
@@ -1290,4 +1290,4 @@ CompiledGraph compile(const GraphDesc& graph, const CompileOptions& options)
 {
 	return Compiler(graph, options).run();
 }
-} // namespace gfx::rg
+} // namespace Gfx::Rg

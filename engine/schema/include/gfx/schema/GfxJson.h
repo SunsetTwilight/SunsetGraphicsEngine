@@ -132,7 +132,7 @@ private:
 // ============================================================
 //  文字列化
 // ============================================================
-namespace gfx_json_detail
+namespace GfxJsonDetail
 {
 inline void appendNumber(std::string& out, double v)
 {
@@ -232,20 +232,20 @@ inline void stringify(std::string& out, const GfxJson& v, int indent, int depth)
 	}
 	}
 }
-} // namespace gfx_json_detail
+} // namespace GfxJsonDetail
 
 // indent = 0 なら 1 行で書く
 inline std::string gfxJsonStringify(const GfxJson& v, int indent = 2)
 {
 	std::string out;
-	gfx_json_detail::stringify(out, v, indent, 0);
+	GfxJsonDetail::stringify(out, v, indent, 0);
 	return out;
 }
 
 // ============================================================
 //  パース
 // ============================================================
-namespace gfx_json_detail
+namespace GfxJsonDetail
 {
 class Parser
 {
@@ -489,13 +489,13 @@ private:
 	size_t           m_pos = 0;
 	std::string      m_error;
 };
-} // namespace gfx_json_detail
+} // namespace GfxJsonDetail
 
 // 失敗したら false。error には "行:列: 理由" を入れる
 inline bool gfxJsonParse(std::string_view text, GfxJson& out, std::string* error = nullptr)
 {
 	GfxJson tmp;
-	if (!gfx_json_detail::Parser(text).parse(tmp, error)) {
+	if (!GfxJsonDetail::Parser(text).parse(tmp, error)) {
 		return false;
 	}
 	out = std::move(tmp);
@@ -530,7 +530,7 @@ struct GfxJsonDiagnostics
 	std::vector<std::string> warnings;
 };
 
-namespace gfx_json_detail
+namespace GfxJsonDetail
 {
 inline bool isSkipped(const GfxFieldInfo& f)
 {
@@ -975,7 +975,7 @@ inline bool structFromJson(const GfxStructInfo* si, const GfxJson& json, void* o
 	ctx.path = base;
 	return ok;
 }
-} // namespace gfx_json_detail
+} // namespace GfxJsonDetail
 
 // 構造体 → JSON (オブジェクト)
 inline GfxJson gfxStructToJson(const GfxStructInfo* si, const void* obj, const GfxJsonWriteOptions& opts = {})
@@ -983,7 +983,7 @@ inline GfxJson gfxStructToJson(const GfxStructInfo* si, const void* obj, const G
 	if (!si || !obj) {
 		return GfxJson();
 	}
-	return gfx_json_detail::structToJson(si, obj, si->defaultValue, opts);
+	return GfxJsonDetail::structToJson(si, obj, si->defaultValue, opts);
 }
 
 // JSON → 構造体。obj に書かれているフィールドだけを上書きする (obj は既定値で初期化しておくこと)。
@@ -1001,8 +1001,8 @@ inline bool gfxStructFromJson(const GfxStructInfo* si, const GfxJson& json, void
 		d.errors.push_back(std::string(si->name) + ": JSON のオブジェクトが必要です");
 		return false;
 	}
-	gfx_json_detail::ReadContext ctx{ opts, d, {} };
-	return gfx_json_detail::structFromJson(si, json, obj, ctx) && d.errors.empty();
+	GfxJsonDetail::ReadContext ctx{ opts, d, {} };
+	return GfxJsonDetail::structFromJson(si, json, obj, ctx) && d.errors.empty();
 }
 
 template<typename T>
@@ -1084,14 +1084,14 @@ inline GfxJson gfxDescribeStruct(const GfxStructInfo* si)
 			j.set("min", f.minValue);
 			j.set("max", f.maxValue);
 		}
-		const bool serialized = !gfx_json_detail::isSkipped(f) && f.type != GfxFieldType::Handle;
+		const bool serialized = !GfxJsonDetail::isSkipped(f) && f.type != GfxFieldType::Handle;
 		j.set("serialized", serialized);
 		if (serialized && si->defaultValue && f.type != GfxFieldType::Struct) {
 			if (f.type == GfxFieldType::Char) {
 				const char* s = static_cast<const char*>(gfxFieldPtr(si->defaultValue, f));
-				j.set("default", std::string(s, gfx_json_detail::charLength(s, f.arrayCount)));
+				j.set("default", std::string(s, GfxJsonDetail::charLength(s, f.arrayCount)));
 			} else if (f.arrayCount == 1) {
-				j.set("default", gfx_json_detail::elementToJson(f, gfxFieldPtr(si->defaultValue, f), nullptr, all));
+				j.set("default", GfxJsonDetail::elementToJson(f, gfxFieldPtr(si->defaultValue, f), nullptr, all));
 			}
 		}
 		if (f.tooltip) { j.set("tooltip", f.tooltip); }

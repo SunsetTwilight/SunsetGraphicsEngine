@@ -31,7 +31,7 @@
 #include <string>
 #include <vector>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 struct Diagnostic
 {
@@ -126,4 +126,4 @@ CompiledGraph compile(const GraphDesc& graph, const CompileOptions& options = {}
 // パスの種類と使い方から、必要なリソースの状態を返す
 GfxResourceState requiredState(PassType type, Access access);
 bool             isDepthFormat(GfxFormat format);
-} // namespace gfx::rg
+} // namespace Gfx::Rg

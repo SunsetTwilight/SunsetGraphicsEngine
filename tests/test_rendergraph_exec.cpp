@@ -20,8 +20,8 @@
 #include <fstream>
 #include <string>
 
-using namespace gfxtest;
-namespace rg = gfx::rg;
+using namespace GfxTest;
+namespace rg = Gfx::Rg;
 
 namespace
 {

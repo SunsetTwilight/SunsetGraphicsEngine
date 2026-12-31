@@ -8,7 +8,7 @@
 #include <cmath>
 #include <initializer_list>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 // ============================================================
 //  名前
@@ -947,4 +947,4 @@ bool graphFromString(std::string_view text, GraphDesc& out, GfxJsonDiagnostics* 
 	}
 	return graphFromJson(json, out, diag);
 }
-} // namespace gfx::rg
+} // namespace Gfx::Rg

@@ -7,7 +7,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 // ============================================================
 //  ファイル
@@ -165,4 +165,4 @@ bool GraphAsset::saveAs(const std::filesystem::path& file)
 	}
 	return true;
 }
-} // namespace gfx::rg
+} // namespace Gfx::Rg

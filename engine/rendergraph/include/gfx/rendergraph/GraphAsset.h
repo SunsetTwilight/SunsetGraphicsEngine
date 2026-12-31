@@ -11,7 +11,7 @@
 //    ・save は一時ファイルに書いてから置き換える (監視している側が書きかけを読まないように)。
 //
 //  使い方:
-//    gfx::rg::GraphAsset graph(root / "graphs/deferred.json");
+//    Gfx::Rg::GraphAsset graph(root / "graphs/deferred.json");
 //    graph.load(options);
 //    // フレームごと
 //    if (graph.poll(options)) { /* 新しいグラフに切り替わった */ }
@@ -26,7 +26,7 @@
 #include <string>
 #include <vector>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 // テキストファイルの読み書き (UTF-8)。書き込みは一時ファイル経由で置き換える
 bool readTextFile(const std::filesystem::path& path, std::string& out);
@@ -81,4 +81,4 @@ private:
 	std::chrono::milliseconds m_pollInterval{ 250 };
 	FileWatch::Clock::time_point m_lastPoll{};
 };
-} // namespace gfx::rg
+} // namespace Gfx::Rg

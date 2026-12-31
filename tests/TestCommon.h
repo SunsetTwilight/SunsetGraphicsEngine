@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace gfxtest
+namespace GfxTest
 {
 inline bool useSoftwareAdapter()
 {
@@ -83,4 +83,4 @@ inline DeviceConfig makeConfig(MessageLog& log, const char* appName)
 	};
 	return cfg;
 }
-} // namespace gfxtest
+} // namespace GfxTest

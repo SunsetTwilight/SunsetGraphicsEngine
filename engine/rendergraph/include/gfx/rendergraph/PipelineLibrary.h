@@ -38,7 +38,7 @@
 #include <utility>
 #include <vector>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 // パスの出力から決まる、パイプラインのフォーマット
 struct PipelineTargets
@@ -156,4 +156,4 @@ private:
 	std::chrono::milliseconds           m_pollInterval{ 250 };
 	FileWatch::Clock::time_point        m_lastPoll{};
 };
-} // namespace gfx::rg
+} // namespace Gfx::Rg

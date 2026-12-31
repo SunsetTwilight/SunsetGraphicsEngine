@@ -19,7 +19,7 @@
 #include <thread>
 #include <vector>
 
-using namespace gfxtest;
+using namespace GfxTest;
 
 namespace
 {

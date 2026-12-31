@@ -10,7 +10,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 // ============================================================
 //  JSON との相互変換
@@ -637,4 +637,4 @@ void PipelineLibrary::clear()
 	}
 	m_entries.clear();
 }
-} // namespace gfx::rg
+} // namespace Gfx::Rg

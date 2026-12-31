@@ -37,7 +37,7 @@
 #include <string>
 #include <string_view>
 
-namespace gfx::rg
+namespace Gfx::Rg
 {
 GfxJson graphToJson(const GraphDesc& graph);
 
@@ -47,4 +47,4 @@ bool graphFromJson(const GfxJson& json, GraphDesc& out, GfxJsonDiagnostics* diag
 // 文字列との変換 (ファイルの読み書きはアプリが行う)
 std::string graphToString(const GraphDesc& graph, int indent = 2);
 bool        graphFromString(std::string_view text, GraphDesc& out, GfxJsonDiagnostics* diag = nullptr);
-} // namespace gfx::rg
+} // namespace Gfx::Rg

@@ -40,7 +40,7 @@
 #include <string>
 #include <vector>
 
-namespace rg = gfx::rg;
+namespace rg = Gfx::Rg;
 
 namespace
 {

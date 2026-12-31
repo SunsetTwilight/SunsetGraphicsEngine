@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-using namespace gfx::rg;
+using namespace Gfx::Rg;
 
 namespace
 {
