@@ -14,8 +14,7 @@
 // PixelFormat → DXGI_FORMAT 変換
 inline DXGI_FORMAT toDXGI(PixelFormat fmt)
 {
-	switch (fmt)
-	{
+	switch (fmt) {
 	case PixelFormat::RGBA8_UNORM:       return DXGI_FORMAT_R8G8B8A8_UNORM;
 	case PixelFormat::BGRA8_UNORM:       return DXGI_FORMAT_B8G8R8A8_UNORM;
 	case PixelFormat::RGBA16_FLOAT:      return DXGI_FORMAT_R16G16B16A16_FLOAT;
@@ -60,11 +59,9 @@ inline void vertexElementToD3D12(
 		? k_SemanticTable[ai] : k_SemanticTable[0];
 
 	DXGI_FORMAT fmt = toDXGI(e.format);
-	if (fmt == DXGI_FORMAT_R32_FLOAT)
-	{
+	if (fmt == DXGI_FORMAT_R32_FLOAT) {
 		// R32_FLOAT 指定時はセマンティクスごとのデフォルト幅に展開する
-		switch (e.attribute)
-		{
+		switch (e.attribute) {
 		case VertexAttribute::TexCoord0:
 		case VertexAttribute::TexCoord1: fmt = DXGI_FORMAT_R32G32_FLOAT;       break;
 		case VertexAttribute::Tangent:   fmt = DXGI_FORMAT_R32G32B32A32_FLOAT; break;
@@ -81,18 +78,18 @@ inline uint32_t buildInputLayout(
 	const GfxVertexLayout&      layout,
 	D3D12_INPUT_ELEMENT_DESC    outElems[GfxVertexLayout::MAX_ELEMENTS])
 {
-	if (layout.stride == 0) return 0;  // stride=0 は InputLayout なし
+	if (layout.stride == 0) { return 0; }  // stride=0 は InputLayout なし
 	uint32_t count = 0;
-	for (uint32_t i = 0; i < layout.elementCount; ++i)
+	for (uint32_t i = 0; i < layout.elementCount; ++i) {
 		vertexElementToD3D12(layout.elements[i], outElems[count++]);
+	}
 	return count;
 }
 
 // フォーマットの 1 ピクセルあたりのバイト数 (テクスチャアップロード用)
 inline uint32_t bytesPerPixel(PixelFormat fmt)
 {
-	switch (fmt)
-	{
+	switch (fmt) {
 	case PixelFormat::RGBA16_FLOAT: return 8;
 	case PixelFormat::D16_UNORM:    return 2;
 	default:                        return 4;   // RGBA8 / BGRA8 / R32 / D32 / D24S8
@@ -116,7 +113,7 @@ inline constexpr D3D12_RESOURCE_STATES k_ShaderReadState =
 // D3D12 オブジェクトにデバッグ名を付ける (PIX / デバッグレイヤーの表示用)
 inline void setDebugName(ID3D12Object* obj, const char* name)
 {
-	if (!obj || !name) return;
+	if (!obj || !name) { return; }
 	wchar_t wname[128] = {};
 	MultiByteToWideChar(CP_UTF8, 0, name, -1, wname, 128);
 	obj->SetName(wname);
@@ -150,8 +147,9 @@ inline ComPtr<ID3D12Resource> createBufferResource(
 
 	ComPtr<ID3D12Resource> res;
 	if (FAILED(device->CreateCommittedResource(
-			&hp, D3D12_HEAP_FLAG_NONE, &rd, initState, nullptr, IID_PPV_ARGS(&res))))
+			&hp, D3D12_HEAP_FLAG_NONE, &rd, initState, nullptr, IID_PPV_ARGS(&res)))) {
 		return nullptr;
+	}
 	return res;
 }
 
@@ -161,12 +159,14 @@ inline bool createTransientCmdList(
 	ComPtr<ID3D12CommandAllocator>&     alloc,
 	ComPtr<ID3D12GraphicsCommandList4>& cl)
 {
-	if (FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&alloc))))
+	if (FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&alloc)))) {
 		return false;
+	}
 	ComPtr<ID3D12GraphicsCommandList> tmp;
 	if (FAILED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT,
-			alloc.Get(), nullptr, IID_PPV_ARGS(&tmp))))
+			alloc.Get(), nullptr, IID_PPV_ARGS(&tmp)))) {
 		return false;
+	}
 	return SUCCEEDED(tmp.As(&cl));
 }
 
@@ -196,8 +196,7 @@ inline void executeAndWait(
 template<typename T>
 inline bool readVersionedDesc(const T* src, T& out, const char* fn)
 {
-	if (!src || src->structSize < 2 * sizeof(uint32_t) || src->version == 0)
-	{
+	if (!src || src->structSize < 2 * sizeof(uint32_t) || src->version == 0) {
 		fprintf(stderr, "[GfxEngine] %s: structSize / version が不正です\n", fn);
 		return false;
 	}
@@ -211,8 +210,7 @@ inline bool readVersionedDesc(const T* src, T& out, const char* fn)
 struct DX12DepthFormats { DXGI_FORMAT resource, dsv, srv; };
 inline DX12DepthFormats splitDepthFormat(DXGI_FORMAT f)
 {
-	switch (f)
-	{
+	switch (f) {
 	case DXGI_FORMAT_D32_FLOAT:            return { DXGI_FORMAT_R32_TYPELESS,      DXGI_FORMAT_D32_FLOAT,            DXGI_FORMAT_R32_FLOAT };
 	case DXGI_FORMAT_D24_UNORM_S8_UINT:    return { DXGI_FORMAT_R24G8_TYPELESS,    DXGI_FORMAT_D24_UNORM_S8_UINT,    DXGI_FORMAT_R24_UNORM_X8_TYPELESS };
 	case DXGI_FORMAT_D16_UNORM:            return { DXGI_FORMAT_R16_TYPELESS,      DXGI_FORMAT_D16_UNORM,            DXGI_FORMAT_R16_UNORM };
@@ -230,8 +228,7 @@ inline bool isDepthDXGI(DXGI_FORMAT f)
 // 初期データの転送に使う 1 ピクセルのバイト数 (ブロック圧縮などは未対応 = 0)
 inline uint32_t dxgiBytesPerPixel(DXGI_FORMAT f)
 {
-	switch (f)
-	{
+	switch (f) {
 	case DXGI_FORMAT_R32G32B32A32_FLOAT: case DXGI_FORMAT_R32G32B32A32_UINT: case DXGI_FORMAT_R32G32B32A32_SINT:
 		return 16;
 	case DXGI_FORMAT_R32G32B32_FLOAT: case DXGI_FORMAT_R32G32B32_UINT: case DXGI_FORMAT_R32G32B32_SINT:

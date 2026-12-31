@@ -238,18 +238,22 @@ inline const GfxStructInfo* gfxFindStructInfo(const char* name)
 {
 	uint32_t n = 0;
 	const GfxStructInfo* const* list = gfxAllStructInfos(n);
-	for (uint32_t i = 0; name && i < n; ++i)
-		if (std::strcmp(list[i]->name, name) == 0)
+	for (uint32_t i = 0; name && i < n; ++i) {
+		if (std::strcmp(list[i]->name, name) == 0) {
 			return list[i];
+		}
+	}
 	return nullptr;
 }
 inline const GfxEnumInfo* gfxFindEnumInfo(const char* name)
 {
 	uint32_t n = 0;
 	const GfxEnumInfo* const* list = gfxAllEnumInfos(n);
-	for (uint32_t i = 0; name && i < n; ++i)
-		if (std::strcmp(list[i]->name, name) == 0)
+	for (uint32_t i = 0; name && i < n; ++i) {
+		if (std::strcmp(list[i]->name, name) == 0) {
 			return list[i];
+		}
+	}
 	return nullptr;
 }
 
@@ -258,10 +262,12 @@ inline const GfxEnumInfo* gfxFindEnumInfo(const char* name)
 // 名前でフィールドを探す (見つからなければ nullptr)
 inline const GfxFieldInfo* gfxFindField(const GfxStructInfo* si, const char* name)
 {
-	if (!si || !name) return nullptr;
-	for (uint32_t i = 0; i < si->fieldCount; ++i)
-		if (std::strcmp(si->fields[i].name, name) == 0)
+	if (!si || !name) { return nullptr; }
+	for (uint32_t i = 0; i < si->fieldCount; ++i) {
+		if (std::strcmp(si->fields[i].name, name) == 0) {
 			return &si->fields[i];
+		}
+	}
 	return nullptr;
 }
 
@@ -278,8 +284,7 @@ inline const void* gfxFieldPtr(const void* base, const GfxFieldInfo& f, uint32_t
 // 整数型 / 列挙型 / Bool の値を符号なし整数として読み書きする (size は 1 / 4 / 8 バイト)
 inline uint64_t gfxReadUnsigned(const void* p, uint32_t size)
 {
-	switch (size)
-	{
+	switch (size) {
 	case 1: { uint8_t  v; std::memcpy(&v, p, 1); return v; }
 	case 2: { uint16_t v; std::memcpy(&v, p, 2); return v; }
 	case 4: { uint32_t v; std::memcpy(&v, p, 4); return v; }
@@ -289,8 +294,7 @@ inline uint64_t gfxReadUnsigned(const void* p, uint32_t size)
 }
 inline void gfxWriteUnsigned(void* p, uint32_t size, uint64_t value)
 {
-	switch (size)
-	{
+	switch (size) {
 	case 1: { const uint8_t  v = static_cast<uint8_t >(value); std::memcpy(p, &v, 1); break; }
 	case 2: { const uint16_t v = static_cast<uint16_t>(value); std::memcpy(p, &v, 2); break; }
 	case 4: { const uint32_t v = static_cast<uint32_t>(value); std::memcpy(p, &v, 4); break; }
@@ -302,22 +306,24 @@ inline void gfxWriteUnsigned(void* p, uint32_t size, uint64_t value)
 // 列挙値 → 名前 (見つからなければ nullptr)
 inline const char* gfxEnumName(const GfxEnumInfo* ei, uint64_t value)
 {
-	if (!ei) return nullptr;
-	for (uint32_t i = 0; i < ei->valueCount; ++i)
-		if (ei->values[i].value == value)
+	if (!ei) { return nullptr; }
+	for (uint32_t i = 0; i < ei->valueCount; ++i) {
+		if (ei->values[i].value == value) {
 			return ei->values[i].name;
+		}
+	}
 	return nullptr;
 }
 
 // 名前 → 列挙値 (見つかれば true)
 inline bool gfxEnumValue(const GfxEnumInfo* ei, const char* name, uint64_t& outValue)
 {
-	if (!ei || !name) return false;
-	for (uint32_t i = 0; i < ei->valueCount; ++i)
-		if (std::strcmp(ei->values[i].name, name) == 0)
-		{
+	if (!ei || !name) { return false; }
+	for (uint32_t i = 0; i < ei->valueCount; ++i) {
+		if (std::strcmp(ei->values[i].name, name) == 0) {
 			outValue = ei->values[i].value;
 			return true;
 		}
+	}
 	return false;
 }

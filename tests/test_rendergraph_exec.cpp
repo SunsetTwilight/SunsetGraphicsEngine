@@ -164,8 +164,7 @@ std::filesystem::path writeAssets()
 
 void dumpErrors(const std::vector<std::string>& errors, const char* prefix)
 {
-	for (const auto& e : errors)
-	{
+	for (const auto& e : errors) {
 		const std::string line = std::string(prefix) + e;
 		MESSAGE(line);
 	}
@@ -200,7 +199,7 @@ TEST_CASE("パイプラインのアセット: JSON の読み書きと診断")
 	GfxJsonDiagnostics d2;
 	CHECK_FALSE(rg::pipelineAssetFromJson(bad, a, &d2));
 	auto has = [&](const char* prefix) {
-		for (const auto& e : d2.errors) if (e.rfind(prefix, 0) == 0) return true;
+		for (const auto& e : d2.errors) { if (e.rfind(prefix, 0) == 0) { return true; } }
 		return false;
 	};
 	CHECK(has("shaders.vs"));
@@ -227,7 +226,7 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 		rg::CompileOptions options;
 		options.bindingLayout = [&](const std::string& p) { return pipelines.bindingLayout(p); };
 		const rg::CompiledGraph compiled = rg::compile(graph, options);
-		for (const auto& d : compiled.diagnostics) MESSAGE(d.text());
+		for (const auto& d : compiled.diagnostics) { MESSAGE(d.text()); }
 		REQUIRE(compiled.ok);
 		CHECK(compiled.warnings().empty());
 
@@ -252,8 +251,9 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 		};
 
 		// 同じ大きさなら一時リソースを再利用する
-		for (int i = 0; i < 6; ++i)
+		for (int i = 0; i < 6; ++i) {
 			CHECK(runFrame());
+		}
 		CHECK(executor.pooledTextures() == 4);
 
 		// 最後の record のテクスチャ (リソースビューアー用)
@@ -278,13 +278,15 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 
 		// 大きさが変わると作り直し、古いものはしばらくして破棄する
 		in.width = in.height = 128;
-		for (int i = 0; i < 8; ++i)
+		for (int i = 0; i < 8; ++i) {
 			CHECK(runFrame());
+		}
 		CHECK(executor.pooledTextures() == 4);
 
 		// GPU 時間 (数フレーム遅れて読める)
-		for (int i = 0; i < 200 && executor.timings().empty(); ++i)
+		for (int i = 0; i < 200 && executor.timings().empty(); ++i) {
 			runFrame();
+		}
 		REQUIRE(executor.timings().size() == 3);
 		CHECK(executor.timings()[0].name == "Fill");
 		CHECK(executor.timings()[2].name == "Show");
@@ -322,8 +324,9 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 		REQUIRE(pipelines.asset("pipelines/show.json") != nullptr);
 		CHECK(pipelines.asset("pipelines/show.json")->layout.ranges[0].numDescriptors == 5);
 		CHECK(pipelines.asset("pipelines/show.json")->state.rasterizerState.cullMode == GfxCullMode::Back);
-		for (int i = 0; i < 3; ++i)
+		for (int i = 0; i < 3; ++i) {
 			CHECK(runFrame());
+		}
 
 		// 壊れた JSON / 作れないシェーダー → 前のまま描き続ける
 		const size_t errorsBefore = pipelines.errors().size();
@@ -335,8 +338,9 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 		badShader.ps.file = "shaders/none.ps.hlsl";
 		CHECK_FALSE(pipelines.set("pipelines/show.json", badShader));
 		CHECK(pipelines.asset("pipelines/show.json")->ps.file == "shaders/show.ps.hlsl");
-		for (int i = 0; i < 3; ++i)
+		for (int i = 0; i < 3; ++i) {
 			CHECK(runFrame());
+		}
 
 		// 保存: 今のアセットを書き、自分で書いた内容は変更として扱わない
 		REQUIRE(pipelines.save("pipelines/show.json"));
@@ -355,7 +359,7 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 			rg::GraphDesc g2;
 			REQUIRE(rg::graphFromString(k_DepthReadGraph, g2));
 			const rg::CompiledGraph c2 = rg::compile(g2, options);
-			for (const auto& d : c2.diagnostics) MESSAGE(d.text());
+			for (const auto& d : c2.diagnostics) { MESSAGE(d.text()); }
 			REQUIRE(c2.ok);
 			auto run2 = [&](uint32_t size) {
 				rg::FrameInputs in2 = in;
@@ -368,8 +372,9 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 				cb2->release();
 			};
 			const size_t before = executor.errors().size();
-			for (int i = 0; i < 3; ++i)
+			for (int i = 0; i < 3; ++i) {
 				run2(256);   // $out と同じ大きさ
+			}
 			CHECK(executor.errors().size() == before);
 			// 深度と色の大きさが違うパスは、理由を出して描かない
 			run2(128);
@@ -386,7 +391,7 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 				void draw(const rg::DrawListQuery&, const rg::DrawContext&) override {}
 				void custom(const std::string& name, const rg::DrawContext& ctx) override
 				{
-					if (name != "probe") return;
+					if (name != "probe") { return; }
 					targets = ctx.targets;
 					++calls;
 					ctx.cb->drawInstanced(3, 1, 0, 0);
@@ -408,7 +413,7 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 			rg::GraphDesc g3;
 			REQUIRE(rg::graphFromString(probeGraph, g3));
 			const rg::CompiledGraph c3 = rg::compile(g3, options);
-			for (const auto& d : c3.diagnostics) MESSAGE(d.text());
+			for (const auto& d : c3.diagnostics) { MESSAGE(d.text()); }
 			REQUIRE(c3.ok);
 			rg::FrameInputs pin = in;
 			pin.provider = &probe;
@@ -441,8 +446,7 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 		CHECK(pipelines.bindingLayout("pipelines/broken.json") == nullptr);
 		CHECK(pipelines.bindingLayout("pipelines/none.json") == nullptr);
 		bool brokenReported = false, missingReported = false;
-		for (const auto& e : pipelines.errors())
-		{
+		for (const auto& e : pipelines.errors()) {
 			brokenReported  |= e.rfind("pipelines/broken.json: shaders.vs.file", 0) == 0;
 			missingReported |= e.rfind("pipelines/none.json", 0) == 0;
 		}
@@ -457,8 +461,9 @@ TEST_CASE("レンダーグラフの実行: Compute / MRT / 合成を記録して
 	std::filesystem::remove_all(root);
 
 	const auto problems = log.problems();
-	for (const auto& s : problems)
+	for (const auto& s : problems) {
 		MESSAGE("D3D12: ", s);
+	}
 	CHECK(problems.empty());
 }
 
@@ -482,10 +487,11 @@ TEST_CASE("レンダーグラフの実行: アプリの出力とグラフの深�
 	          "Texture2D<float4> gImg : register(t0); RWByteAddressBuffer gOut : register(u0);\n"
 	          "uint pack(float4 c) { uint4 u = uint4(round(c * 255)); return u.r | (u.g << 8) | (u.b << 16) | (u.a << 24); }\n"
 	          "[numthreads(1, 1, 1)] void main() { gOut.Store(0, pack(gImg[int2(16, 32)])); gOut.Store(4, pack(gImg[int2(48, 32)])); }");
-	for (const char* n : { "near", "far" })
+	for (const char* n : { "near", "far" }) {
 		writeFile(root / "pipelines" / (std::string(n) + ".json"),
 		          std::string(R"({ "shaders": { "vs": { "file": "shaders/)") + n + R"(.vs.hlsl" }, "ps": { "file": "shaders/)" + n +
 		              R"(.ps.hlsl" } }, "layout": {}, "state": { "rasterizerState": { "cullMode": "None" } } })");
+	}
 	writeFile(root / "pipelines/probe.json", R"json({
   "type": "compute", "shaders": { "cs": { "file": "shaders/probe.cs.hlsl" } },
   "layout": {
@@ -525,7 +531,7 @@ TEST_CASE("レンダーグラフの実行: アプリの出力とグラフの深�
 		rg::CompileOptions options;
 		options.bindingLayout = [&](const std::string& p) { return pipelines.bindingLayout(p); };
 		const rg::CompiledGraph compiled = rg::compile(graph, options);
-		for (const auto& d : compiled.diagnostics) MESSAGE(d.text());
+		for (const auto& d : compiled.diagnostics) { MESSAGE(d.text()); }
 		REQUIRE(compiled.ok);
 
 		IRenderTarget* out = engine.createRenderTarget({ 64, 64, PixelFormat::RGBA8_UNORM, 1, false, true, { 0, 0, 0, 1 }, "LayersOut" });
@@ -538,8 +544,7 @@ TEST_CASE("レンダーグラフの実行: アプリの出力とグラフの深�
 		in.width = in.height = 64;
 		in.imports["$out"]   = rg::ImportedResource::fromRenderTarget(out);
 		in.imports["$probe"] = rg::ImportedResource::fromBuffer(probe);
-		for (int i = 0; i < 4; ++i)
-		{
+		for (int i = 0; i < 4; ++i) {
 			ICommandBuffer* cb = engine.allocCommandBuffer();
 			cb->begin();
 			CHECK(executor.record(cb, graph, compiled, in));
@@ -550,9 +555,11 @@ TEST_CASE("レンダーグラフの実行: アプリの出力とグラフの深�
 		}
 		uint32_t px[2] = {};
 		bool     ok    = false;
-		for (int i = 0; i < 1000 && !ok; ++i)
-			if (!(ok = engine.readBuffer(back, 0, sizeof(px), px)))
+		for (int i = 0; i < 1000 && !ok; ++i) {
+			if (!(ok = engine.readBuffer(back, 0, sizeof(px), px))) {
 				std::this_thread::sleep_for(std::chrono::milliseconds(5));
+			}
+		}
 		REQUIRE(ok);
 		CHECK(px[0] == 0xFF0000FFu);   // 左: 手前の赤 (Near) が残る
 		CHECK(px[1] == 0xFF00FF00u);   // 右: 奥の緑 (Far)
@@ -569,8 +576,9 @@ TEST_CASE("レンダーグラフの実行: アプリの出力とグラフの深�
 	engine.shutdown();
 	std::filesystem::remove_all(root);
 	const auto problems = log.problems();
-	for (const auto& s2 : problems)
+	for (const auto& s2 : problems) {
 		MESSAGE("D3D12: ", s2);
+	}
 	CHECK(problems.empty());
 }
 
@@ -661,15 +669,14 @@ TEST_CASE("レンダーグラフの実行: 未接続の入力は 0 を読み、�
 		rg::CompileOptions options;
 		options.bindingLayout = [&](const std::string& p) { return pipelines.bindingLayout(p); };
 		const rg::CompiledGraph compiled = rg::compile(graph, options);
-		for (const auto& d : compiled.diagnostics) MESSAGE(d.text());
+		for (const auto& d : compiled.diagnostics) { MESSAGE(d.text()); }
 		REQUIRE(compiled.ok);
 
 		rg::Executor executor(engine, pipelines);
 		rg::FrameInputs in;
 		in.width  = 64;
 		in.height = 64;
-		for (int i = 0; i < 3; ++i)
-		{
+		for (int i = 0; i < 3; ++i) {
 			ICommandBuffer* cb = engine.allocCommandBuffer();
 			REQUIRE(cb != nullptr);
 			cb->begin();
@@ -693,7 +700,8 @@ TEST_CASE("レンダーグラフの実行: 未接続の入力は 0 を読み、�
 	engine.shutdown();
 	std::filesystem::remove_all(root);
 	const auto problems = log.problems();
-	for (const auto& s : problems)
+	for (const auto& s : problems) {
 		MESSAGE("D3D12: ", s);
+	}
 	CHECK(problems.empty());
 }

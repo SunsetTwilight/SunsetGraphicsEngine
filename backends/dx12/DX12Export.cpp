@@ -14,8 +14,7 @@ static const IRenderTargetVTable k_DX12RTVTable =
 	{
 		auto* impl = static_cast<DX12RenderTargetImpl*>(s);
 		// バックバッファ RT は SwapChain が所有する。アプリからの destroy は無視する
-		if (impl->isSwapChainBuffer())
-		{
+		if (impl->isSwapChainBuffer()) {
 			fprintf(stderr, "[GfxEngine] IRenderTarget::destroy: SwapChain のバックバッファは破棄できません (無視しました)\n");
 			return;
 		}

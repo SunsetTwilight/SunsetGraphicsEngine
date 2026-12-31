@@ -18,26 +18,23 @@ bool DX12DeviceImpl::init(const GfxDeviceConfig* cfg)
 
 	bool debugLayer = false;
 #ifdef _DEBUG
-	if (cfg->validation)
-	{
+	if (cfg->validation) {
 		ComPtr<ID3D12Debug1> dbg;
-		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&dbg))))
-		{
+		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&dbg)))) {
 			dbg->EnableDebugLayer();
 			dbg->SetEnableGPUBasedValidation(TRUE);
 			debugLayer = true;
-		}
-		else
-		{
+		} else {
 			// Graphics Tools (d3d12SDKLayers.dll) が入っていない環境
 			emitDebugMessage(GfxMessageSeverity::Info, GFX_MESSAGE_ID_ENGINE,
 				"D3D12 debug layer is not available (install the Graphics Tools optional feature)");
 		}
 	}
 #else
-	if (cfg->validation)
+	if (cfg->validation) {
 		emitDebugMessage(GfxMessageSeverity::Info, GFX_MESSAGE_ID_ENGINE,
 			"validation is ignored because the backend is a release build");
+	}
 #endif
 
 	GfxDeviceConfig c = *cfg;
@@ -55,18 +52,18 @@ static_assert(static_cast<uint32_t>(GfxMessageSeverity::Warning)    == D3D12_MES
 
 void DX12DeviceImpl::emitDebugMessage(GfxMessageSeverity severity, int32_t id, const char* text)
 {
-	if (m_debugCallback)
-	{
+	if (m_debugCallback) {
 		m_debugCallback(m_debugUser, severity, id, text);
 		return;
 	}
 	static const char* k_sev[] = { "CORRUPTION", "ERROR", "WARNING", "INFO" };
 	const uint32_t s = static_cast<uint32_t>(severity);
 	// 負の id はエンジン自身のメッセージ (GFX_MESSAGE_ID_*)、0 以上はデバッグレイヤーのメッセージ
-	if (id < 0)
+	if (id < 0) {
 		fprintf(stderr, "[GfxEngine %s] %s\n", s < 4 ? k_sev[s] : "?", text);
-	else
+	} else {
 		fprintf(stderr, "[D3D12 %s #%d] %s\n", s < 4 ? k_sev[s] : "?", static_cast<int>(id), text);
+	}
 }
 
 // デバイス / コマンドキューを作成する
@@ -75,61 +72,62 @@ bool DX12DeviceImpl::createCoreDevice(const GfxDeviceConfig& cfg)
 	const bool validation = cfg.validation;
 	UINT flags = validation ? DXGI_CREATE_FACTORY_DEBUG : 0;
 
-	if (FAILED(CreateDXGIFactory2(flags, IID_PPV_ARGS(&m_factory))))
+	if (FAILED(CreateDXGIFactory2(flags, IID_PPV_ARGS(&m_factory)))) {
 		return false;
+	}
 
 	auto tryAdapter = [this](IDXGIAdapter1* adapter) -> bool
 	{
 		DXGI_ADAPTER_DESC1 d;
 		adapter->GetDesc1(&d);
-		if (FAILED(D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&m_device))))
+		if (FAILED(D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&m_device)))) {
 			return false;
+		}
 		ComPtr<IDXGIAdapter1> a(adapter);
 		a.As(&m_adapter);
 		WideCharToMultiByte(CP_UTF8, 0, d.Description, -1, m_adapterName, 256, nullptr, nullptr);
 		return true;
 	};
 
-	if (cfg.adapterType == GfxAdapterType::Software)
-	{
+	if (cfg.adapterType == GfxAdapterType::Software) {
 		// WARP (ソフトウェアレンダラー)。GPU のない CI などで使う
 		ComPtr<IDXGIAdapter1> warp;
-		if (SUCCEEDED(m_factory->EnumWarpAdapter(IID_PPV_ARGS(&warp))))
+		if (SUCCEEDED(m_factory->EnumWarpAdapter(IID_PPV_ARGS(&warp)))) {
 			tryAdapter(warp.Get());
-	}
-	else
-	{
+		}
+	} else {
 		ComPtr<IDXGIAdapter1> a1;
-		for (UINT i = 0; m_factory->EnumAdapters1(i, &a1) != DXGI_ERROR_NOT_FOUND; ++i)
-		{
+		for (UINT i = 0; m_factory->EnumAdapters1(i, &a1) != DXGI_ERROR_NOT_FOUND; ++i) {
 			DXGI_ADAPTER_DESC1 d;
 			a1->GetDesc1(&d);
 
-			if (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)
+			if (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) {
 				continue;
+			}
 
-			if (tryAdapter(a1.Get()))
+			if (tryAdapter(a1.Get())) {
 				break;
+			}
 		}
 	}
 
-	if (!m_device)
+	if (!m_device) {
 		return false;
+	}
 
 	// バリデーション有効時は、デバッグレイヤーのメッセージをコールバック (なければ stderr) に通知する
 	// (デバッガ未接続でも検証結果を確認できるようにする)
-	if (validation)
-	{
+	if (validation) {
 		ComPtr<ID3D12InfoQueue1> iq;
-		if (SUCCEEDED(m_device.As(&iq)))
-		{
+		if (SUCCEEDED(m_device.As(&iq))) {
 			DWORD cookie = 0;
 			iq->RegisterMessageCallback(
 				[](D3D12_MESSAGE_CATEGORY, D3D12_MESSAGE_SEVERITY sev,
 				   D3D12_MESSAGE_ID id, LPCSTR desc, void* ctx)
 				{
-					if (sev > D3D12_MESSAGE_SEVERITY_WARNING)
+					if (sev > D3D12_MESSAGE_SEVERITY_WARNING) {
 						return;
+					}
 					// D3D12_MESSAGE_SEVERITY の CORRUPTION / ERROR / WARNING は GfxMessageSeverity と同じ値
 					static_cast<DX12DeviceImpl*>(ctx)->emitDebugMessage(
 						static_cast<GfxMessageSeverity>(sev), static_cast<int32_t>(id), desc);
@@ -141,13 +139,13 @@ bool DX12DeviceImpl::createCoreDevice(const GfxDeviceConfig& cfg)
 	// DXR (Raytracing) サポートを確認する
 	D3D12_FEATURE_DATA_D3D12_OPTIONS5 opts5 = {};
 	if (SUCCEEDED(m_device->CheckFeatureSupport(
-			D3D12_FEATURE_D3D12_OPTIONS5, &opts5, sizeof(opts5))))
-	{
+			D3D12_FEATURE_D3D12_OPTIONS5, &opts5, sizeof(opts5)))) {
 		m_raytracingTier = opts5.RaytracingTier;
-		if (m_raytracingTier >= D3D12_RAYTRACING_TIER_1_0)
+		if (m_raytracingTier >= D3D12_RAYTRACING_TIER_1_0) {
 			OutputDebugStringA("[GfxEngine] DXR Tier 1.0 supported\n");
-		else
+		} else {
 			OutputDebugStringA("[GfxEngine] DXR not supported on this GPU\n");
+		}
 	}
 
 	D3D12_COMMAND_QUEUE_DESC qd = { D3D12_COMMAND_LIST_TYPE_DIRECT };
@@ -168,8 +166,9 @@ bool DX12DeviceImpl::createDescriptorHeaps()
 	 || !m_samplerHeapCPU.init(dev, D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER,
 	                           SAMPLER_STATIC_CAPACITY, false)
 	 || !m_samplerHeap   .init(dev, D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER,
-	                           SAMPLER_STATIC_CAPACITY + SAMPLER_TEMP_CAPACITY, true))
+	                           SAMPLER_STATIC_CAPACITY + SAMPLER_TEMP_CAPACITY, true)) {
 		return false;
+	}
 
 	// 静的 SRV slot 0 に null SRV を書き込む (未設定スロットのフォールバック用)
 	{
@@ -227,19 +226,19 @@ void DX12DeviceImpl::publishStaticSampler(uint32_t slot)
 // UAV は静的領域を直接参照するため、GPU 完了までスロットを再利用しない
 void DX12DeviceImpl::freeStaticSRVDeferred(uint32_t slot)
 {
-	if (slot == UINT32_MAX || slot == 0) return;
+	if (slot == UINT32_MAX || slot == 0) { return; }
 	deferRelease(nullptr, [this, slot] { m_srvHeapCPU.free(slot); });
 }
 
 void DX12DeviceImpl::freeRTVDeferred(uint32_t slot)
 {
-	if (slot == UINT32_MAX) return;
+	if (slot == UINT32_MAX) { return; }
 	deferRelease(nullptr, [this, slot] { m_rtvHeap.free(slot); });
 }
 
 void DX12DeviceImpl::freeDSVDeferred(uint32_t slot)
 {
-	if (slot == UINT32_MAX) return;
+	if (slot == UINT32_MAX) { return; }
 	deferRelease(nullptr, [this, slot] { m_dsvHeap.free(slot); });
 }
 
@@ -249,10 +248,8 @@ bool DX12DeviceImpl::allocTemp(
 	DX12TempDescriptorRing& ring, uint32_t count, uint32_t& outSlot, uint64_t& outPos)
 {
 	ring.retire(completedFence());
-	while (!ring.tryAlloc(count, outSlot, outPos))
-	{
-		if (!ring.hasPendingRetire())
-		{
+	while (!ring.tryAlloc(count, outSlot, outPos)) {
+		if (!ring.hasPendingRetire()) {
 			// submit 1 回分の描画で一時領域を使い切った (submit を分割するか容量を増やす必要がある)
 			fprintf(stderr, "[GfxEngine] 一時ディスクリプタリングが枯渇しました (要求 %u)\n", count);
 			return false;
@@ -277,11 +274,11 @@ bool DX12DeviceImpl::allocTempSampler(uint32_t count, uint32_t& outSlot, uint64_
 
 void DX12DeviceImpl::waitForFence(uint64_t v)
 {
-	if (v == 0 || !m_submitFence || m_submitFence->GetCompletedValue() >= v)
+	if (v == 0 || !m_submitFence || m_submitFence->GetCompletedValue() >= v) {
 		return;
+	}
 
-	if (v > m_submitFenceValue)
-	{
+	if (v > m_submitFenceValue) {
 		// まだ Signal されていない値を待つとデッドロックするため待たない
 		fprintf(stderr, "[GfxEngine] waitForFence: 未 submit のフェンス値 %llu は待機できません\n",
 			static_cast<unsigned long long>(v));
@@ -300,8 +297,9 @@ void DX12DeviceImpl::waitGPUIdle()
 
 void DX12DeviceImpl::deferRelease(ComPtr<IUnknown> obj, std::function<void()> onRelease)
 {
-	if (!obj && !onRelease)
+	if (!obj && !onRelease) {
 		return;
+	}
 	m_deferred.push_back({ pendingFence(), std::move(obj), std::move(onRelease) });
 }
 
@@ -309,12 +307,12 @@ void DX12DeviceImpl::processDeferredReleases(bool force)
 {
 	const uint64_t completed = completedFence();
 	// フェンス値は単調増加で積まれるため、先頭から完了済みのものを処理する
-	while (!m_deferred.empty() && (force || m_deferred.front().fence <= completed))
-	{
+	while (!m_deferred.empty() && (force || m_deferred.front().fence <= completed)) {
 		DeferredRelease item = std::move(m_deferred.front());
 		m_deferred.pop_front();
-		if (item.onRelease)
+		if (item.onRelease) {
 			item.onRelease();
+		}
 		// item.obj はここで Release される
 	}
 }
@@ -325,16 +323,17 @@ uint32_t DX12DeviceImpl::getTexSRVSlot(uint64_t id) const
 {
 	// createTexture で登録したテクスチャを先に探す
 	auto it = m_textures.find(id);
-	if (it != m_textures.end())
+	if (it != m_textures.end()) {
 		return it->second.slot;
+	}
 
 	// RT / DS の asTexture() は RT_TEXTURE_FLAG | srvSlot の形式
 	// 破棄済み (スロット未登録) のハンドルは無効として扱う
-	if (id & RT_TEXTURE_FLAG)
-	{
+	if (id & RT_TEXTURE_FLAG) {
 		const uint32_t slot = static_cast<uint32_t>(id & ~RT_TEXTURE_FLAG);
-		if (m_srvSlotToRT.count(slot) || m_srvSlotToDS.count(slot))
+		if (m_srvSlotToRT.count(slot) || m_srvSlotToDS.count(slot)) {
 			return slot;
+		}
 	}
 
 	return UINT32_MAX;
@@ -343,18 +342,20 @@ uint32_t DX12DeviceImpl::getTexSRVSlot(uint64_t id) const
 ID3D12Resource* DX12DeviceImpl::getTexResource(uint64_t id) const
 {
 	auto it = m_textures.find(id);
-	if (it != m_textures.end())
+	if (it != m_textures.end()) {
 		return it->second.res.Get();
+	}
 
-	if (id & RT_TEXTURE_FLAG)
-	{
+	if (id & RT_TEXTURE_FLAG) {
 		const uint32_t slot = static_cast<uint32_t>(id & ~RT_TEXTURE_FLAG);
 		auto rt = m_srvSlotToRT.find(slot);
-		if (rt != m_srvSlotToRT.end())
+		if (rt != m_srvSlotToRT.end()) {
 			return rt->second->resource();
+		}
 		auto ds = m_srvSlotToDS.find(slot);
-		if (ds != m_srvSlotToDS.end())
+		if (ds != m_srvSlotToDS.end()) {
 			return ds->second->resource();
+		}
 	}
 	return nullptr;
 }
@@ -381,8 +382,7 @@ ISwapChain* DX12DeviceImpl::createSwapChain(const GfxSwapChainDesc* desc)
 {
 	auto* impl = new DX12SwapChainImpl();
 
-	if (!impl->create(this, desc))
-	{
+	if (!impl->create(this, desc)) {
 		impl->destroy();
 		delete impl;
 		return nullptr;
@@ -396,8 +396,7 @@ IRenderTarget* DX12DeviceImpl::createRenderTarget(const GfxRenderTargetDesc* des
 {
 	auto* impl = new DX12RenderTargetImpl();
 
-	if (!impl->create(this, desc))
-	{
+	if (!impl->create(this, desc)) {
 		impl->destroy();
 		delete impl;
 		return nullptr;
@@ -411,8 +410,7 @@ IDepthStencil* DX12DeviceImpl::createDepthStencil(const GfxDepthStencilDesc* des
 {
 	auto* impl = new DX12DepthStencilImpl();
 
-	if (!impl->create(this, desc))
-	{
+	if (!impl->create(this, desc)) {
 		impl->destroy();
 		delete impl;
 		return nullptr;
@@ -426,13 +424,10 @@ ICommandBuffer* DX12DeviceImpl::allocCommandBuffer(CommandBufferType type)
 {
 	// プールから GPU 完了済みの CB を再利用する
 	DX12CommandBufferImpl* impl = nullptr;
-	if (type == CommandBufferType::Direct)
-	{
+	if (type == CommandBufferType::Direct) {
 		const uint64_t completed = completedFence();
-		for (size_t i = 0; i < m_cbPool.size(); ++i)
-		{
-			if (m_cbPool[i].fenceValue <= completed)
-			{
+		for (size_t i = 0; i < m_cbPool.size(); ++i) {
+			if (m_cbPool[i].fenceValue <= completed) {
 				impl = m_cbPool[i].impl;
 				m_cbPool[i] = m_cbPool.back();
 				m_cbPool.pop_back();
@@ -442,11 +437,9 @@ ICommandBuffer* DX12DeviceImpl::allocCommandBuffer(CommandBufferType type)
 	}
 
 	// プールに再利用可能な CB がなければ新規作成する
-	if (!impl)
-	{
+	if (!impl) {
 		impl = new DX12CommandBufferImpl();
-		if (!impl->create(this, type))
-		{
+		if (!impl->create(this, type)) {
 			delete impl;
 			return nullptr;
 		}
@@ -459,10 +452,8 @@ ICommandBuffer* DX12DeviceImpl::allocCommandBuffer(CommandBufferType type)
 ID3D12GraphicsCommandList* DX12DeviceImpl::acquireFixupList()
 {
 	const uint64_t completed = completedFence();
-	for (auto& f : m_fixupPool)
-	{
-		if (f.fence <= completed)
-		{
+	for (auto& f : m_fixupPool) {
+		if (f.fence <= completed) {
 			f.alloc->Reset();
 			f.list->Reset(f.alloc.Get(), nullptr);
 			f.fence = pendingFence();
@@ -471,11 +462,13 @@ ID3D12GraphicsCommandList* DX12DeviceImpl::acquireFixupList()
 	}
 
 	FixupList f;
-	if (FAILED(m_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&f.alloc))))
+	if (FAILED(m_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&f.alloc)))) {
 		return nullptr;
+	}
 	if (FAILED(m_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT,
-			f.alloc.Get(), nullptr, IID_PPV_ARGS(&f.list))))
+			f.alloc.Get(), nullptr, IID_PPV_ARGS(&f.list)))) {
 		return nullptr;
+	}
 	f.fence = pendingFence();
 	m_fixupPool.push_back(f);
 	return m_fixupPool.back().list.Get();
@@ -492,8 +485,9 @@ void DX12DeviceImpl::submitCommandBuffers(
 {
 	// フレームインフライト: FRAME_IN_FLIGHT 回前の submit の GPU 完了を待ってから submit する
 	// これにより CPU と GPU が並列動作し、submit の待機時間をほぼゼロにできる
-	if (m_submitFenceValue >= FRAME_IN_FLIGHT)
+	if (m_submitFenceValue >= FRAME_IN_FLIGHT) {
 		waitForFence(m_submitFenceValue - FRAME_IN_FLIGHT + 1);
+	}
 
 	processDeferredReleases();
 
@@ -503,20 +497,19 @@ void DX12DeviceImpl::submitCommandBuffers(
 	lists.reserve(count * 2);
 	submitted.reserve(count);
 
-	for (uint32_t i = 0; i < count; ++i)
-	{
-		if (!cbs[i])
+	for (uint32_t i = 0; i < count; ++i) {
+		if (!cbs[i]) {
 			continue;
+		}
 		auto* impl = static_cast<DX12CommandBufferImpl*>(cbs[i]->self);
-		if (!impl || !impl->isDirect())
+		if (!impl || !impl->isDirect()) {
 			continue;
+		}
 
 		fixups.clear();
-		for (const auto& ls : impl->localStates())
-		{
+		for (const auto& ls : impl->localStates()) {
 			const D3D12_RESOURCE_STATES g = globalState(ls.res);
-			if (g != ls.first)
-			{
+			if (g != ls.first) {
 				D3D12_RESOURCE_BARRIER b = {};
 				b.Type                   = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 				b.Transition.pResource   = ls.res;
@@ -528,10 +521,8 @@ void DX12DeviceImpl::submitCommandBuffers(
 			setGlobalState(ls.res, ls.current);
 		}
 
-		if (!fixups.empty())
-		{
-			if (ID3D12GraphicsCommandList* fl = acquireFixupList())
-			{
+		if (!fixups.empty()) {
+			if (ID3D12GraphicsCommandList* fl = acquireFixupList()) {
 				fl->ResourceBarrier(static_cast<UINT>(fixups.size()), fixups.data());
 				fl->Close();
 				lists.push_back(fl);
@@ -542,35 +533,37 @@ void DX12DeviceImpl::submitCommandBuffers(
 		submitted.push_back(impl);
 	}
 
-	if (lists.empty())
+	if (lists.empty()) {
 		return;
+	}
 
 	m_cmdQueue->ExecuteCommandLists(static_cast<UINT>(lists.size()), lists.data());
 
 	const uint64_t fence = ++m_submitFenceValue;
 	m_cmdQueue->Signal(m_submitFence.Get(), fence);
 
-	for (auto* impl : submitted)
-	{
+	for (auto* impl : submitted) {
 		impl->markSubmitted(fence);
 		m_openCBs.erase(impl);
-		for (uint64_t id : impl->pendingReadbacks())
-		{
+		for (uint64_t id : impl->pendingReadbacks()) {
 			auto bit = m_buffers.find(id);
-			if (bit != m_buffers.end())
+			if (bit != m_buffers.end()) {
 				bit->second.readFence = fence;
+			}
 		}
-		for (const auto& r : impl->pendingResolves())
-			if (DX12QueryPoolRes* qp = getQueryPool(r.pool))
-				for (uint32_t q = r.first; q < r.first + r.count; ++q)
+		for (const auto& r : impl->pendingResolves()) {
+			if (DX12QueryPoolRes* qp = getQueryPool(r.pool)) {
+				for (uint32_t q = r.first; q < r.first + r.count; ++q) {
 					qp->resolveFence[q] = fence;
+				}
+			}
+		}
 	}
 
 	// 一時リングの回収位置: まだ submit されていない CB が使っている領域より前まで
 	uint64_t srvSafe     = m_srvRing.head();
 	uint64_t samplerSafe = m_samplerRing.head();
-	for (auto* open : m_openCBs)
-	{
+	for (auto* open : m_openCBs) {
 		srvSafe     = std::min(srvSafe,     open->firstSrvRingPos());
 		samplerSafe = std::min(samplerSafe, open->firstSamplerRingPos());
 	}
@@ -584,12 +577,14 @@ void DX12DeviceImpl::drawOnCmdList(
 	const GfxDrawCmd*          cmd,
 	D3D_PRIMITIVE_TOPOLOGY     topology)
 {
-	if (!cl)
+	if (!cl) {
 		return;
+	}
 
 	const DX12BufRes* vb = getBuffer(cmd->vertexBuffer.id);
-	if (!vb || !vb->res)
+	if (!vb || !vb->res) {
 		return;
+	}
 
 	D3D12_VERTEX_BUFFER_VIEW vbv =
 	{
@@ -603,8 +598,7 @@ void DX12DeviceImpl::drawOnCmdList(
 
 	// indexBuffer が有効なら DrawIndexedInstanced、なければ DrawInstanced
 	const DX12BufRes* ib = cmd->indexBuffer.valid() ? getBuffer(cmd->indexBuffer.id) : nullptr;
-	if (ib && ib->res)
-	{
+	if (ib && ib->res) {
 		// インデックスバッファ作成時の stride が 2 なら 16bit、それ以外は 32bit
 		D3D12_INDEX_BUFFER_VIEW ibv =
 		{
@@ -616,9 +610,7 @@ void DX12DeviceImpl::drawOnCmdList(
 		cl->DrawIndexedInstanced(
 			cmd->indexCount, cmd->instanceCount,
 			cmd->firstIndex, cmd->vertexOffset, 0);
-	}
-	else
-	{
+	} else {
 		cl->DrawInstanced(
 			cmd->vertexCount > 0 ? cmd->vertexCount : cmd->indexCount,
 			cmd->instanceCount,
@@ -633,8 +625,9 @@ void DX12DeviceImpl::drawOnCmdList(
 //   ・Uniform は MAX_VERSIONS 個のバージョンを持つリング (updateBuffer ごとに切り替え)
 BufferHandle DX12DeviceImpl::createBuffer(const GfxBufferDesc* desc)
 {
-	if (desc->size == 0)
+	if (desc->size == 0) {
 		return {};
+	}
 
 	DX12BufRes buf;
 	buf.size   = desc->size;
@@ -643,10 +636,8 @@ BufferHandle DX12DeviceImpl::createBuffer(const GfxBufferDesc* desc)
 
 	const bool isUniform = hasUsage(desc->usage, BufferUsage::Uniform);
 	const bool isStorage = hasUsage(desc->usage, BufferUsage::Storage) && !isUniform;
-	if (hasUsage(desc->usage, BufferUsage::Readback))
-	{
-		if (isUniform || isStorage || desc->initialData)
-		{
+	if (hasUsage(desc->usage, BufferUsage::Readback)) {
+		if (isUniform || isStorage || desc->initialData) {
 			fprintf(stderr, "[GfxEngine] createBuffer: Readback は Uniform / Storage / initialData と組み合わせられません\n");
 			return {};
 		}
@@ -654,11 +645,13 @@ BufferHandle DX12DeviceImpl::createBuffer(const GfxBufferDesc* desc)
 		buf.versionStride = desc->size;
 		buf.versionCount  = 1;
 		buf.res = createBufferResource(m_device.Get(), desc->size, D3D12_HEAP_TYPE_READBACK);
-		if (!buf.res)
+		if (!buf.res) {
 			return {};
+		}
 		void* p = nullptr;
-		if (FAILED(buf.res->Map(0, nullptr, &p)))
+		if (FAILED(buf.res->Map(0, nullptr, &p))) {
 			return {};
+		}
 		buf.mapped = static_cast<uint8_t*>(p);
 		const uint64_t rid = m_nextId++;
 		m_buffers.emplace(rid, std::move(buf));
@@ -669,14 +662,11 @@ BufferHandle DX12DeviceImpl::createBuffer(const GfxBufferDesc* desc)
 			   || hasUsage(desc->usage, BufferUsage::Staging)
 			   || isUniform);
 
-	if (isUniform)
-	{
+	if (isUniform) {
 		// D3D12 の CBV は 256 バイトアライメントが必要
 		buf.versionStride = (desc->size + 255) & ~uint64_t(255);
 		buf.versionCount  = DX12BufRes::MAX_VERSIONS;
-	}
-	else
-	{
+	} else {
 		buf.versionStride = desc->size;
 		buf.versionCount  = 1;
 	}
@@ -684,22 +674,23 @@ BufferHandle DX12DeviceImpl::createBuffer(const GfxBufferDesc* desc)
 	buf.res = createBufferResource(m_device.Get(), buf.versionStride * buf.versionCount,
 		buf.upload ? D3D12_HEAP_TYPE_UPLOAD : D3D12_HEAP_TYPE_DEFAULT,
 		isStorage ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE);
-	if (!buf.res)
+	if (!buf.res) {
 		return {};
+	}
 
-	if (buf.upload)
-	{
+	if (buf.upload) {
 		// UPLOAD ヒープは Map したままでよい (CPU からは書き込みのみ)
 		const D3D12_RANGE noRead = { 0, 0 };
 		void* p = nullptr;
-		if (FAILED(buf.res->Map(0, &noRead, &p)))
+		if (FAILED(buf.res->Map(0, &noRead, &p))) {
 			return {};
+		}
 		buf.mapped = static_cast<uint8_t*>(p);
 
-		if (desc->initialData)
-		{
-			for (uint32_t v = 0; v < buf.versionCount; ++v)
+		if (desc->initialData) {
+			for (uint32_t v = 0; v < buf.versionCount; ++v) {
 				memcpy(buf.mapped + buf.versionStride * v, desc->initialData, static_cast<size_t>(desc->size));
+			}
 		}
 	}
 
@@ -707,8 +698,7 @@ BufferHandle DX12DeviceImpl::createBuffer(const GfxBufferDesc* desc)
 	m_buffers.emplace(id, std::move(buf));
 
 	// Storage (DEFAULT ヒープ) の初期データはステージング経由でコピーする
-	if (isStorage && desc->initialData && !updateBuffer({ id }, desc->initialData, desc->size))
-	{
+	if (isStorage && desc->initialData && !updateBuffer({ id }, desc->initialData, desc->size)) {
 		destroyBuffer({ id });
 		return {};
 	}
@@ -718,8 +708,9 @@ BufferHandle DX12DeviceImpl::createBuffer(const GfxBufferDesc* desc)
 // テクスチャリソースを作成し、initialData があれば GPU に転送する
 TextureHandle DX12DeviceImpl::createTexture(const GfxTextureDesc* desc)
 {
-	if (desc->width == 0 || desc->height == 0)
+	if (desc->width == 0 || desc->height == 0) {
 		return {};
+	}
 
 	DX12TexRes tex;
 	const uint32_t mips = desc->mips > 0 ? desc->mips : 1;
@@ -736,8 +727,9 @@ TextureHandle DX12DeviceImpl::createTexture(const GfxTextureDesc* desc)
 	rd.MipLevels        = static_cast<UINT16>(mips);
 	rd.Format           = toDXGI(desc->format);
 	rd.SampleDesc.Count = 1;
-	if (desc->allowUAV)
+	if (desc->allowUAV) {
 		rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+	}
 
 	// 最終状態: UAV テクスチャは UAV、それ以外はシェーダー読み取り
 	const D3D12_RESOURCE_STATES finalState = desc->allowUAV
@@ -751,14 +743,14 @@ TextureHandle DX12DeviceImpl::createTexture(const GfxTextureDesc* desc)
 	if (FAILED(m_device->CreateCommittedResource(
 			&hp, D3D12_HEAP_FLAG_NONE, &rd,
 			initState, nullptr,
-			IID_PPV_ARGS(&tex.res))))
+			IID_PPV_ARGS(&tex.res)))) {
 		return {};
+	}
 
 	setDebugName(tex.res.Get(), desc->debugName);
 
 	// initialData があれば Upload ヒープ経由で転送する (mip 0 のみ)
-	if (desc->initialData)
-	{
+	if (desc->initialData) {
 		const uint32_t bpp         = bytesPerPixel(desc->format);
 		const uint32_t rowBytes    = desc->width * bpp;
 		// rowPitch が 0 のとき width * (フォーマットのバイト数) と仮定する
@@ -770,8 +762,9 @@ TextureHandle DX12DeviceImpl::createTexture(const GfxTextureDesc* desc)
 		const UINT64 uploadSize = static_cast<UINT64>(dstRowPitch) * desc->height;
 
 		ComPtr<ID3D12Resource> uploadBuf = createBufferResource(m_device.Get(), uploadSize, D3D12_HEAP_TYPE_UPLOAD);
-		if (!uploadBuf)
+		if (!uploadBuf) {
 			return {};
+		}
 
 		// CPU からステージングバッファへ行単位でコピーする
 		{
@@ -779,8 +772,7 @@ TextureHandle DX12DeviceImpl::createTexture(const GfxTextureDesc* desc)
 			uploadBuf->Map(0, nullptr, reinterpret_cast<void**>(&dst));
 
 			const uint8_t* src = static_cast<const uint8_t*>(desc->initialData);
-			for (uint32_t row = 0; row < desc->height; ++row)
-			{
+			for (uint32_t row = 0; row < desc->height; ++row) {
 				memcpy(dst + static_cast<size_t>(row) * dstRowPitch,
 					   src + static_cast<size_t>(row) * srcRowPitch,
 					   rowBytes);
@@ -791,8 +783,9 @@ TextureHandle DX12DeviceImpl::createTexture(const GfxTextureDesc* desc)
 
 		ComPtr<ID3D12CommandAllocator>    copyAlloc;
 		ComPtr<ID3D12GraphicsCommandList4> copyCL;
-		if (!createTransientCmdList(m_device.Get(), copyAlloc, copyCL))
+		if (!createTransientCmdList(m_device.Get(), copyAlloc, copyCL)) {
 			return {};
+		}
 
 		D3D12_TEXTURE_COPY_LOCATION dst = {};
 		dst.pResource        = tex.res.Get();
@@ -821,8 +814,7 @@ TextureHandle DX12DeviceImpl::createTexture(const GfxTextureDesc* desc)
 	// SRV を作成する (静的領域)
 	// 初期データは mip 0 のみなので、mip が複数あっても未初期化の mip は見せない
 	UINT srvMips = mips;
-	if (desc->initialData && mips > 1)
-	{
+	if (desc->initialData && mips > 1) {
 		fprintf(stderr, "[GfxEngine] createTexture: initialData は mip 0 のみ転送します。SRV の MipLevels を 1 にしました\n");
 		srvMips = 1;
 	}
@@ -834,21 +826,20 @@ TextureHandle DX12DeviceImpl::createTexture(const GfxTextureDesc* desc)
 	sv.Texture2D.MipLevels       = srvMips;
 
 	D3D12_CPU_DESCRIPTOR_HANDLE srvCPU = allocStaticSRV(tex.slot);
-	if (tex.slot == UINT32_MAX)
+	if (tex.slot == UINT32_MAX) {
 		return {};
+	}
 	m_device->CreateShaderResourceView(tex.res.Get(), &sv, srvCPU);
 	publishStaticSRV(tex.slot);
 
 	// allowUAV が true の場合は UAV も作成する (静的領域)
-	if (desc->allowUAV)
-	{
+	if (desc->allowUAV) {
 		D3D12_UNORDERED_ACCESS_VIEW_DESC uv = {};
 		uv.Format        = rd.Format;
 		uv.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
 
 		D3D12_CPU_DESCRIPTOR_HANDLE uavCPU = allocStaticSRV(tex.uavSlot);
-		if (tex.uavSlot != UINT32_MAX)
-		{
+		if (tex.uavSlot != UINT32_MAX) {
 			m_device->CreateUnorderedAccessView(tex.res.Get(), nullptr, &uv, uavCPU);
 			publishStaticSRV(tex.uavSlot);
 		}
@@ -867,8 +858,7 @@ SamplerHandle DX12DeviceImpl::createSampler(const GfxSamplerDesc* desc)
 	// FilterMode → D3D12_FILTER に変換する
 	auto toFilter = [](FilterMode f) -> D3D12_FILTER
 	{
-		switch (f)
-		{
+		switch (f) {
 		case FilterMode::Nearest:    return D3D12_FILTER_MIN_MAG_MIP_POINT;
 		case FilterMode::Aniso:      return D3D12_FILTER_ANISOTROPIC;
 		case FilterMode::Comparison: return D3D12_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR;
@@ -879,8 +869,7 @@ SamplerHandle DX12DeviceImpl::createSampler(const GfxSamplerDesc* desc)
 	// AddressMode → D3D12_TEXTURE_ADDRESS_MODE に変換する
 	auto toAddr = [](AddressMode a) -> D3D12_TEXTURE_ADDRESS_MODE
 	{
-		switch (a)
-		{
+		switch (a) {
 		case AddressMode::Clamp:  return D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
 		case AddressMode::Mirror: return D3D12_TEXTURE_ADDRESS_MODE_MIRROR;
 		case AddressMode::Border: return D3D12_TEXTURE_ADDRESS_MODE_BORDER;
@@ -890,8 +879,9 @@ SamplerHandle DX12DeviceImpl::createSampler(const GfxSamplerDesc* desc)
 
 	DX12SamplerRes sam;
 	D3D12_CPU_DESCRIPTOR_HANDLE cpu = allocStaticSampler(sam.slot);
-	if (sam.slot == UINT32_MAX)
+	if (sam.slot == UINT32_MAX) {
 		return {};
+	}
 
 	D3D12_SAMPLER_DESC sd = {};
 	sd.Filter         = toFilter(desc->filter);
@@ -919,47 +909,45 @@ SamplerHandle DX12DeviceImpl::createSampler(const GfxSamplerDesc* desc)
 void DX12DeviceImpl::destroySampler(SamplerHandle h)
 {
 	auto it = m_samplers.find(h.id);
-	if (it == m_samplers.end())
+	if (it == m_samplers.end()) {
 		return;
+	}
 
 	const uint32_t slot = it->second.slot;
-	if (slot != 0)
+	if (slot != 0) {
 		deferRelease(nullptr, [this, slot] { m_samplerHeapCPU.free(slot); });
+	}
 	m_samplers.erase(it);
 }
 // シェーダーをコンパイル (または DXIL を登録) してハンドルを返す。失敗したら無効なハンドル
 ShaderHandle DX12DeviceImpl::compileShader(const GfxShaderDesc* desc)
 {
-	if (!desc)
+	if (!desc) {
 		return {};
+	}
 
 	DX12ShadRes sh;
 	sh.stage = desc->stage;
 
-	if (desc->source)
-	{
+	if (desc->source) {
 		const char* profile = desc->targetProfile ? desc->targetProfile : dx12DefaultShaderProfile(desc->stage);
 		DX12ShaderOutput out;
 		const bool ok = m_shaderCompiler.compile(*desc, profile, out);
 		reportShaderMessages("compileShader", desc->sourceName, out.messages, !ok);
-		if (!ok)
+		if (!ok) {
 			return {};
+		}
 		sh.bytecode     = std::move(out.bytecode);
 		sh.dependencies = std::move(out.dependencies);
-		if (out.reflection)
-		{
+		if (out.reflection) {
 			const uint8_t* r = static_cast<const uint8_t*>(out.reflection->GetBufferPointer());
 			sh.reflection.assign(r, r + out.reflection->GetBufferSize());
 		}
-	}
-	else if (desc->bytecode && desc->bytecodeSize > 0)
-	{
+	} else if (desc->bytecode && desc->bytecodeSize > 0) {
 		// コンパイル済みバイトコードをそのまま格納する
 		const uint8_t* p = static_cast<const uint8_t*>(desc->bytecode);
 		sh.bytecode.assign(p, p + desc->bytecodeSize);
-	}
-	else
-	{
+	} else {
 		// ソースもバイトコードもない場合は無効
 		return {};
 	}
@@ -971,13 +959,16 @@ ShaderHandle DX12DeviceImpl::compileShader(const GfxShaderDesc* desc)
 
 void DX12DeviceImpl::reportShaderMessages(const char* what, const char* name, const std::string& messages, bool failed)
 {
-	if (messages.empty() && !failed)
+	if (messages.empty() && !failed) {
 		return;
+	}
 	std::string text = std::string(what) + (failed ? ": シェーダーのコンパイルに失敗しました" : ": シェーダーの警告");
-	if (name && *name)
+	if (name && *name) {
 		text += std::string(" (") + name + ")";
-	if (!messages.empty())
+	}
+	if (!messages.empty()) {
 		text += "\n" + messages;
+	}
 	emitDebugMessage(failed ? GfxMessageSeverity::Error : GfxMessageSeverity::Warning, GFX_MESSAGE_ID_SHADER_COMPILE, text.c_str());
 }
 
@@ -985,8 +976,9 @@ void DX12DeviceImpl::reportShaderMessages(const char* what, const char* name, co
 void DX12DeviceImpl::destroyBuffer(BufferHandle h)
 {
 	auto it = m_buffers.find(h.id);
-	if (it == m_buffers.end())
+	if (it == m_buffers.end()) {
 		return;
+	}
 
 	deferRelease(it->second.res);
 	m_buffers.erase(it);
@@ -995,14 +987,16 @@ void DX12DeviceImpl::destroyBuffer(BufferHandle h)
 void DX12DeviceImpl::destroyTexture(TextureHandle h)
 {
 	auto it = m_textures.find(h.id);
-	if (it == m_textures.end())
+	if (it == m_textures.end()) {
 		return;
+	}
 
 	// リソースと SRV / UAV スロットは GPU 完了後に返却する
 	freeStaticSRVDeferred(it->second.slot);
 	freeStaticSRVDeferred(it->second.uavSlot);
-	if (ID3D12Resource* raw = it->second.res.Get())
+	if (ID3D12Resource* raw = it->second.res.Get()) {
 		deferRelease(it->second.res, [this, raw] { unregisterResourceState(raw); });
+	}
 	m_textures.erase(it);
 }
 
@@ -1017,18 +1011,20 @@ void DX12DeviceImpl::destroyShader (ShaderHandle  h) { m_shaders.erase(h.id);  }
 bool DX12DeviceImpl::readBuffer(BufferHandle h, uint64_t offset, uint64_t size, void* out)
 {
 	auto it = m_buffers.find(h.id);
-	if (it == m_buffers.end() || !out)
+	if (it == m_buffers.end() || !out) {
 		return false;
+	}
 	const DX12BufRes& buf = it->second;
-	if (!buf.readback || !buf.mapped)
-	{
+	if (!buf.readback || !buf.mapped) {
 		fprintf(stderr, "[GfxEngine] readBuffer: Readback のバッファではありません\n");
 		return false;
 	}
-	if (offset + size > buf.size)
+	if (offset + size > buf.size) {
 		return false;
-	if (buf.readFence == 0 || buf.readFence > completedFence())
+	}
+	if (buf.readFence == 0 || buf.readFence > completedFence()) {
 		return false;   // まだコピーしていない / GPU が終わっていない
+	}
 	memcpy(out, buf.mapped + offset, static_cast<size_t>(size));
 	return true;
 }
@@ -1036,41 +1032,34 @@ bool DX12DeviceImpl::readBuffer(BufferHandle h, uint64_t offset, uint64_t size, 
 bool DX12DeviceImpl::updateBuffer(BufferHandle h, const void* data, uint64_t size)
 {
 	auto it = m_buffers.find(h.id);
-	if (it == m_buffers.end() || !it->second.res || !data)
+	if (it == m_buffers.end() || !it->second.res || !data) {
 		return false;
-	if (it->second.readback)
-	{
+	}
+	if (it->second.readback) {
 		fprintf(stderr, "[GfxEngine] updateBuffer: Readback のバッファには書き込めません\n");
 		return false;
 	}
 
 	DX12BufRes& buf = it->second;
-	if (size > buf.size)
-	{
+	if (size > buf.size) {
 		fprintf(stderr, "[GfxEngine] updateBuffer: サイズ超過 (要求 %llu > バッファ %llu)\n",
 			static_cast<unsigned long long>(size), static_cast<unsigned long long>(buf.size));
 		return false;
 	}
 
-	if (buf.upload && buf.versionCount > 1)
-	{
+	if (buf.upload && buf.versionCount > 1) {
 		// 現在のバージョンは、ここまでに記録されたコマンドから参照されている可能性がある
 		buf.versionFence[buf.current] = pendingFence();
 
 		const uint32_t next = (buf.current + 1) % buf.versionCount;
 		const uint64_t f    = buf.versionFence[next];
-		if (f > completedFence())
-		{
-			if (f <= submittedFence())
-			{
+		if (f > completedFence()) {
+			if (f <= submittedFence()) {
 				waitForFence(f);
-			}
-			else
-			{
+			} else {
 				// 1 回の submit までに versionCount 回以上更新された
 				static bool s_warned = false;
-				if (!s_warned)
-				{
+				if (!s_warned) {
 					fprintf(stderr, "[GfxEngine] updateBuffer: submit 前に同じ Uniform バッファを %u 回以上更新しました。"
 						"未実行のコマンドが参照するデータを上書きします\n", buf.versionCount);
 					s_warned = true;
@@ -1083,8 +1072,7 @@ bool DX12DeviceImpl::updateBuffer(BufferHandle h, const void* data, uint64_t siz
 		return true;
 	}
 
-	if (buf.upload)
-	{
+	if (buf.upload) {
 		// 単一バージョンの UPLOAD バッファ (初期データ付き頂点バッファ等)
 		waitForFence(submittedFence());
 		memcpy(buf.mapped, data, static_cast<size_t>(size));
@@ -1093,20 +1081,23 @@ bool DX12DeviceImpl::updateBuffer(BufferHandle h, const void* data, uint64_t siz
 
 	// DEFAULT ヒープ: ステージングバッファ経由でコピーする
 	ComPtr<ID3D12Resource> staging = createBufferResource(m_device.Get(), size, D3D12_HEAP_TYPE_UPLOAD);
-	if (!staging)
+	if (!staging) {
 		return false;
+	}
 	{
 		void* p = nullptr;
-		if (FAILED(staging->Map(0, nullptr, &p)))
+		if (FAILED(staging->Map(0, nullptr, &p))) {
 			return false;
+		}
 		memcpy(p, data, static_cast<size_t>(size));
 		staging->Unmap(0, nullptr);
 	}
 
 	ComPtr<ID3D12CommandAllocator>    alloc;
 	ComPtr<ID3D12GraphicsCommandList4> cl;
-	if (!createTransientCmdList(m_device.Get(), alloc, cl))
+	if (!createTransientCmdList(m_device.Get(), alloc, cl)) {
 		return false;
+	}
 
 	// バッファは COMMON から COPY_DEST へ暗黙に昇格し、実行後に COMMON へ戻る
 	cl->CopyBufferRegion(buf.res.Get(), 0, staging.Get(), 0, size);
@@ -1123,8 +1114,9 @@ void DX12DeviceImpl::drawFullscreen()                                   {}
 // VRAM 使用量を MB 単位で返す
 uint64_t DX12DeviceImpl::getVRAMUsageMB() const
 {
-	if (!m_adapter)
+	if (!m_adapter) {
 		return 0;
+	}
 
 	DXGI_QUERY_VIDEO_MEMORY_INFO info = {};
 	m_adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info);
@@ -1135,8 +1127,9 @@ uint64_t DX12DeviceImpl::getVRAMUsageMB() const
 bool DX12DeviceImpl::createSubmitFence()
 {
 	if (FAILED(m_device->CreateFence(
-			0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_submitFence))))
+			0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_submitFence)))) {
 		return false;
+	}
 
 	m_submitEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 	return m_submitEvent != nullptr;
@@ -1145,14 +1138,14 @@ bool DX12DeviceImpl::createSubmitFence()
 // 全 GPU リソースを解放する
 void DX12DeviceImpl::shutdown()
 {
-	if (!m_device)
+	if (!m_device) {
 		return;
+	}
 
 	// GPU の全実行完了を待ってからリソースを解放する
 	// (submit フェンス以外 = present / executeAndWait のコマンドもキュー全体で待つ)
 	waitGPUIdle();
-	if (m_cmdQueue && m_submitFence)
-	{
+	if (m_cmdQueue && m_submitFence) {
 		const uint64_t v = ++m_submitFenceValue;
 		m_cmdQueue->Signal(m_submitFence.Get(), v);
 		waitForFence(v);
@@ -1161,7 +1154,7 @@ void DX12DeviceImpl::shutdown()
 	// 遅延解放キューを全件処理する
 	processDeferredReleases(true);
 
-	for (auto& e : m_cbPool) delete e.impl;
+	for (auto& e : m_cbPool) { delete e.impl; }
 	m_cbPool.clear();
 	m_openCBs.clear();
 	m_fixupPool.clear();
@@ -1186,8 +1179,7 @@ void DX12DeviceImpl::shutdown()
 	m_rtPipelineMap.clear();
 	m_globalStates.clear();
 
-	if (m_submitEvent)
-	{
+	if (m_submitEvent) {
 		CloseHandle(m_submitEvent);
 		m_submitEvent = nullptr;
 	}
@@ -1255,15 +1247,17 @@ bool DX12DeviceImpl::createDefaultPSO()
 
 	ComPtr<ID3DBlob> sigBlob;
 	ComPtr<ID3DBlob> errBlob;
-	if (FAILED(D3D12SerializeVersionedRootSignature(&rsDesc, &sigBlob, &errBlob)))
+	if (FAILED(D3D12SerializeVersionedRootSignature(&rsDesc, &sigBlob, &errBlob))) {
 		return false;
+	}
 
 	if (FAILED(m_device->CreateRootSignature(
 			0,
 			sigBlob->GetBufferPointer(),
 			sigBlob->GetBufferSize(),
-			IID_PPV_ARGS(&m_defaultRootSig))))
+			IID_PPV_ARGS(&m_defaultRootSig)))) {
 		return false;
+	}
 
 	// ---- HLSL ソース (DXC でコンパイルする) ----
 	static const char* k_VS_SRC =
@@ -1287,8 +1281,7 @@ bool DX12DeviceImpl::createDefaultPSO()
 	};
 
 	DX12ShaderOutput vsOut, psOut;
-	if (!compile(k_VS_SRC, ShaderStage::Vertex, vsOut) || !compile(k_PS_SRC, ShaderStage::Fragment, psOut))
-	{
+	if (!compile(k_VS_SRC, ShaderStage::Vertex, vsOut) || !compile(k_PS_SRC, ShaderStage::Fragment, psOut)) {
 		// コンパイル失敗は致命的にしない (旧経路の既定 PSO がないだけ)。理由は通知する
 		reportShaderMessages("createDefaultPSO", nullptr, vsOut.messages.empty() ? psOut.messages : vsOut.messages, true);
 		return true;
@@ -1314,8 +1307,9 @@ bool DX12DeviceImpl::createDefaultPSO()
 		psoDesc.RTVFormats[0]                                     = fmt;
 		psoDesc.SampleDesc                                        = { 1, 0 };
 
-		if (FAILED(m_device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&out))))
+		if (FAILED(m_device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&out)))) {
 			out = nullptr;
+		}
 	};
 
 	makePSO(DXGI_FORMAT_R8G8B8A8_UNORM, m_defaultPSO_RGBA8);
@@ -1352,8 +1346,9 @@ bool DX12PipelineImpl::createCompute(
 {
 	m_dev = dev;
 	ComPtr<ID3D12PipelineState> pso = buildComputePSO(dev, desc, layout.rootSig.Get());
-	if (!pso)
+	if (!pso) {
 		return false;
+	}
 	replace(desc, layout, std::move(pso));
 	return true;
 }
@@ -1369,8 +1364,7 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildComputePSO(
 		dev->emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, text.c_str());
 	};
 	const DX12ShadRes* cs = desc.cs.valid() ? dev->getShadRes(desc.cs.id) : nullptr;
-	if (!cs || cs->bytecode.empty() || cs->stage != ShaderStage::Compute)
-	{
+	if (!cs || cs->bytecode.empty() || cs->stage != ShaderStage::Compute) {
 		report("CS が無効です");
 		return nullptr;
 	}
@@ -1381,8 +1375,7 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildComputePSO(
 	pd.NodeMask       = desc.nodeMask;
 	pd.Flags          = static_cast<D3D12_PIPELINE_STATE_FLAGS>(desc.flags);
 	ComPtr<ID3D12PipelineState> pso;
-	if (FAILED(dev->device()->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pso))))
-	{
+	if (FAILED(dev->device()->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pso)))) {
 		report("CreateComputePipelineState に失敗しました");
 		return nullptr;
 	}
@@ -1393,20 +1386,19 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildComputePSO(
 PipelineHandle DX12DeviceImpl::createComputePipeline(const GfxComputePipelineDesc* src)
 {
 	GfxComputePipelineDesc d;
-	if (!readVersionedDesc(src, d, "createComputePipeline"))
+	if (!readVersionedDesc(src, d, "createComputePipeline")) {
 		return {};
+	}
 
 	auto layoutIt = m_bindingLayouts.find(d.bindingLayout.id);
-	if (layoutIt == m_bindingLayouts.end())
-	{
+	if (layoutIt == m_bindingLayouts.end()) {
 		fprintf(stderr, "[GfxEngine] createComputePipeline: bindingLayout が無効です (%s)\n",
 			d.debugName ? d.debugName : "unnamed");
 		return {};
 	}
 
 	auto* impl = new DX12PipelineImpl();
-	if (!impl->createCompute(this, d, layoutIt->second))
-	{
+	if (!impl->createCompute(this, d, layoutIt->second)) {
 		delete impl;
 		return {};
 	}
@@ -1418,10 +1410,12 @@ PipelineHandle DX12DeviceImpl::createComputePipeline(const GfxComputePipelineDes
 QueryPoolHandle DX12DeviceImpl::createQueryPool(const GfxQueryPoolDesc* src)
 {
 	GfxQueryPoolDesc d;
-	if (!readVersionedDesc(src, d, "createQueryPool"))
+	if (!readVersionedDesc(src, d, "createQueryPool")) {
 		return {};
-	if (d.count == 0)
+	}
+	if (d.count == 0) {
 		return {};
+	}
 
 	DX12QueryPoolRes qp;
 	qp.type  = d.type;
@@ -1431,8 +1425,7 @@ QueryPoolHandle DX12DeviceImpl::createQueryPool(const GfxQueryPoolDesc* src)
 	D3D12_QUERY_HEAP_DESC hd = {};
 	hd.Type  = (d.type == GfxQueryType::Timestamp) ? D3D12_QUERY_HEAP_TYPE_TIMESTAMP : D3D12_QUERY_HEAP_TYPE_OCCLUSION;
 	hd.Count = d.count;
-	if (FAILED(m_device->CreateQueryHeap(&hd, IID_PPV_ARGS(&qp.heap))))
-	{
+	if (FAILED(m_device->CreateQueryHeap(&hd, IID_PPV_ARGS(&qp.heap)))) {
 		fprintf(stderr, "[GfxEngine] createQueryPool: CreateQueryHeap に失敗しました\n");
 		return {};
 	}
@@ -1440,11 +1433,13 @@ QueryPoolHandle DX12DeviceImpl::createQueryPool(const GfxQueryPoolDesc* src)
 
 	qp.readback = createBufferResource(m_device.Get(), static_cast<uint64_t>(d.count) * sizeof(uint64_t),
 		D3D12_HEAP_TYPE_READBACK);
-	if (!qp.readback)
+	if (!qp.readback) {
 		return {};
+	}
 	void* p = nullptr;
-	if (FAILED(qp.readback->Map(0, nullptr, &p)))
+	if (FAILED(qp.readback->Map(0, nullptr, &p))) {
 		return {};
+	}
 	qp.mapped = static_cast<const uint64_t*>(p);
 
 	const uint64_t id = m_nextId++;
@@ -1455,8 +1450,9 @@ QueryPoolHandle DX12DeviceImpl::createQueryPool(const GfxQueryPoolDesc* src)
 void DX12DeviceImpl::destroyQueryPool(QueryPoolHandle h)
 {
 	auto it = m_queryPools.find(h.id);
-	if (it == m_queryPools.end())
+	if (it == m_queryPools.end()) {
 		return;
+	}
 	deferRelease(std::move(it->second.heap));
 	deferRelease(std::move(it->second.readback));
 	m_queryPools.erase(it);
@@ -1465,13 +1461,16 @@ void DX12DeviceImpl::destroyQueryPool(QueryPoolHandle h)
 bool DX12DeviceImpl::readQueryResults(QueryPoolHandle h, uint32_t first, uint32_t count, uint64_t* out)
 {
 	DX12QueryPoolRes* qp = getQueryPool(h.id);
-	if (!qp || !out || count == 0 || first + count > qp->count)
+	if (!qp || !out || count == 0 || first + count > qp->count) {
 		return false;
+	}
 
 	const uint64_t completed = completedFence();
-	for (uint32_t i = first; i < first + count; ++i)
-		if (qp->resolveFence[i] == 0 || qp->resolveFence[i] > completed)
+	for (uint32_t i = first; i < first + count; ++i) {
+		if (qp->resolveFence[i] == 0 || qp->resolveFence[i] > completed) {
 			return false;
+		}
+	}
 
 	std::memcpy(out, qp->mapped + first, static_cast<size_t>(count) * sizeof(uint64_t));
 	return true;
@@ -1480,7 +1479,8 @@ bool DX12DeviceImpl::readQueryResults(QueryPoolHandle h, uint32_t first, uint32_
 uint64_t DX12DeviceImpl::getTimestampFrequency() const
 {
 	UINT64 f = 0;
-	if (m_cmdQueue)
+	if (m_cmdQueue) {
 		m_cmdQueue->GetTimestampFrequency(&f);
+	}
 	return f;
 }

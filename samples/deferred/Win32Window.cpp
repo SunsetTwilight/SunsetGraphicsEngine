@@ -14,34 +14,35 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
 	auto* ctx = reinterpret_cast<WndContext*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
 
-	switch (msg)
-	{
+	switch (msg) {
 	case WM_DESTROY:
 		PostQuitMessage(0);
 		return 0;
 
 	case WM_KEYDOWN:
-		if (wp == VK_F1 && ctx)
+		if (wp == VK_F1 && ctx) {
 			ctx->debugRT = !ctx->debugRT;
+		}
 		return 0;
 
 	case WM_SIZE:
 	{
 		// 最小化 (SIZE_MINIMIZED) のときはリサイズしない
-		if (wp == SIZE_MINIMIZED)
+		if (wp == SIZE_MINIMIZED) {
 			return 0;
+		}
 
 		const uint32_t w = LOWORD(lp);
 		const uint32_t h = HIWORD(lp);
 
 		// サイズが 0 のときは無視する
-		if (w == 0 || h == 0)
+		if (w == 0 || h == 0) {
 			return 0;
+		}
 
 		// フレームループ側で処理するためフラグだけ立てる
 		// (GPU コマンド実行中に resize を呼ぶと COMMAND_ALLOCATOR_SYNC が発生するため)
-		if (ctx)
-		{
+		if (ctx) {
 			ctx->resized = true;
 			ctx->newW    = w;
 			ctx->newH    = h;
@@ -69,8 +70,9 @@ HWND createNativeWindow(
 	wc.hCursor          = LoadCursorW(nullptr, reinterpret_cast<LPCWSTR>(IDC_ARROW));
 	wc.lpszClassName    = L"GfxExampleClass";
 
-	if (!RegisterClassExW(&wc))
+	if (!RegisterClassExW(&wc)) {
 		throw std::runtime_error("[Error] RegisterClassExW failed");
+	}
 
 	// クライアント領域が指定サイズになるようウィンドウ全体のサイズを計算する
 	RECT rc = { 0, 0, static_cast<LONG>(width), static_cast<LONG>(height) };
@@ -89,8 +91,9 @@ HWND createNativeWindow(
 		hInstance,
 		nullptr);
 
-	if (!hwnd)
+	if (!hwnd) {
 		throw std::runtime_error("[Error] CreateWindowExW failed");
+	}
 
 	ShowWindow(hwnd, SW_SHOWDEFAULT);
 	UpdateWindow(hwnd);
@@ -108,10 +111,10 @@ bool pumpMessages()
 {
 #if defined(_WIN32)
 	MSG msg = {};
-	while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
-	{
-		if (msg.message == WM_QUIT)
+	while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+		if (msg.message == WM_QUIT) {
 			return false;
+		}
 
 		TranslateMessage(&msg);
 		DispatchMessageW(&msg);

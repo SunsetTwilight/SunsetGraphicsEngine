@@ -85,7 +85,7 @@ public:
 							   dlsym(m_handle, "GFX_GetABIInfo"));
 #endif
 			GfxABIInfo dllInfo = {};
-			if (pfnInfo) pfnInfo(&dllInfo);
+			if (pfnInfo) { pfnInfo(&dllInfo); }
 			const GfxABIInfo hostInfo = gfxCurrentABIInfo();
 			if (!pfnInfo || !(dllInfo == hostInfo)) {
 				m_lastError = path + ": ABI が一致しません (DLL abi="
@@ -105,21 +105,21 @@ public:
 	// DLL からバックエンドプラグインを生成する
 	// 呼び出し元は releasePlugin() か unload() まで有効
 	IBackendPlugin* createPlugin() {
-		if (!m_pfnCreate) return nullptr;
+		if (!m_pfnCreate) { return nullptr; }
 		IBackendPlugin* p = m_pfnCreate();
-		if (!p) m_lastError = "GFX_CreateBackend() returned nullptr";
+		if (!p) { m_lastError = "GFX_CreateBackend() returned nullptr"; }
 		return p;
 	}
 
 	// プラグインを破棄する (DLL 内部の delete を呼ぶ)
 	void destroyPlugin(IBackendPlugin* p) {
-		if (p && m_pfnDestroy) m_pfnDestroy(p);
+		if (p && m_pfnDestroy) { m_pfnDestroy(p); }
 	}
 
 	// DLL をアンロードする
 	// ★ プラグインを全て destroy してから呼ぶこと
 	void unload() {
-		if (!m_handle) return;
+		if (!m_handle) { return; }
 #if defined(_WIN32)
 		FreeLibrary(m_handle);
 #else

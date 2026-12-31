@@ -47,9 +47,10 @@ static bool isDepthFormat(PixelFormat fmt) {
 		   fmt == PixelFormat::D16_UNORM;
 }
 static VkImageAspectFlags aspectOf(PixelFormat fmt) {
-	if (fmt == PixelFormat::D24_UNORM_S8_UINT)
+	if (fmt == PixelFormat::D24_UNORM_S8_UINT) {
 		return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
-	if (isDepthFormat(fmt)) return VK_IMAGE_ASPECT_DEPTH_BIT;
+	}
+	if (isDepthFormat(fmt)) { return VK_IMAGE_ASPECT_DEPTH_BIT; }
 	return VK_IMAGE_ASPECT_COLOR_BIT;
 }
 
@@ -432,8 +433,9 @@ bool VkCommandBufferImpl::create(VkDeviceImpl* dev, CommandBufferType type) {
 	VkCommandPoolCreateInfo pi{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
 	pi.queueFamilyIndex = dev->graphicsFamily();
 	pi.flags            = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-	if (vkCreateCommandPool(dev->device(), &pi, nullptr, &m_pool) != VK_SUCCESS)
+	if (vkCreateCommandPool(dev->device(), &pi, nullptr, &m_pool) != VK_SUCCESS) {
 		return false;
+	}
 
 	VkCommandBufferAllocateInfo ai{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
 	ai.commandPool        = m_pool;
@@ -473,8 +475,9 @@ void VkCommandBufferImpl::end() {
 }
 
 void VkCommandBufferImpl::executeBundle(VkCommandBufferImpl* secondary) {
-	if (secondary && secondary->m_type == CommandBufferType::Bundle)
+	if (secondary && secondary->m_type == CommandBufferType::Bundle) {
 		vkCmdExecuteCommands(m_cmdBuf, 1, &secondary->m_cmdBuf);
+	}
 }
 
 void VkCommandBufferImpl::release() {
@@ -594,10 +597,11 @@ void VkDeviceImpl::submitCommandBuffers(ICommandBuffer* const* cbs, uint32_t cou
 	bufs.reserve(count);
 	for (uint32_t i = 0; i < count; ++i) {
 		auto* impl = static_cast<VkCommandBufferImpl*>(cbs[i]->self);
-		if (impl->getType() == CommandBufferType::Direct)
+		if (impl->getType() == CommandBufferType::Direct) {
 			bufs.push_back(impl->cmdBuf());
+		}
 	}
-	if (bufs.empty()) return;
+	if (bufs.empty()) { return; }
 
 	VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
 	si.commandBufferCount = static_cast<uint32_t>(bufs.size());
@@ -629,7 +633,10 @@ bool VkDeviceImpl::createInstance(bool validation) {
 	exts.push_back("VK_KHR_xcb_surface");
 #endif
 	std::vector<const char*> layers;
-	if (validation) { layers.push_back("VK_LAYER_KHRONOS_validation"); exts.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME); }
+	if (validation) {
+		layers.push_back("VK_LAYER_KHRONOS_validation");
+		exts.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+	}
 
 	VkInstanceCreateInfo ci{ VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO };
 	ci.pApplicationInfo        = &ai;
@@ -645,7 +652,7 @@ bool VkDeviceImpl::createInstance(bool validation) {
 
 bool VkDeviceImpl::selectPhysicalDevice() {
 	uint32_t cnt = 0; vkEnumeratePhysicalDevices(m_instance, &cnt, nullptr);
-	if (!cnt) return false;
+	if (!cnt) { return false; }
 	std::vector<VkPhysicalDevice> devs(cnt);
 	vkEnumeratePhysicalDevices(m_instance, &cnt, devs.data());
 	uint64_t best = 0;
@@ -658,7 +665,7 @@ bool VkDeviceImpl::selectPhysicalDevice() {
 			}
 		}
 	}
-	if (!m_physDevice) return false;
+	if (!m_physDevice) { return false; }
 	VkPhysicalDeviceProperties props; vkGetPhysicalDeviceProperties(m_physDevice, &props);
 	strncpy(m_adapterName, props.deviceName, 255);
 	return true;
@@ -668,8 +675,9 @@ bool VkDeviceImpl::createLogicalDevice() {
 	uint32_t qcnt = 0; vkGetPhysicalDeviceQueueFamilyProperties(m_physDevice, &qcnt, nullptr);
 	std::vector<VkQueueFamilyProperties> qp(qcnt);
 	vkGetPhysicalDeviceQueueFamilyProperties(m_physDevice, &qcnt, qp.data());
-	for (uint32_t i = 0; i < qcnt; ++i)
+	for (uint32_t i = 0; i < qcnt; ++i) {
 		if (qp[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) { m_graphicsFamily = i; break; }
+	}
 
 	float prio = 1.0f;
 	VkDeviceQueueCreateInfo qci{ VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
@@ -685,7 +693,7 @@ bool VkDeviceImpl::createLogicalDevice() {
 	dci.pNext = &f2; dci.queueCreateInfoCount = 1; dci.pQueueCreateInfos = &qci;
 	dci.enabledExtensionCount = 1; dci.ppEnabledExtensionNames = exts;
 
-	if (vkCreateDevice(m_physDevice, &dci, nullptr, &m_device) != VK_SUCCESS) return false;
+	if (vkCreateDevice(m_physDevice, &dci, nullptr, &m_device) != VK_SUCCESS) { return false; }
 	vkGetDeviceQueue(m_device, m_graphicsFamily, 0, &m_graphicsQueue);
 	m_presentQueue = m_graphicsQueue;
 	return true;
@@ -695,7 +703,7 @@ bool VkDeviceImpl::createCommandPool() {
 	VkCommandPoolCreateInfo ci{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
 	ci.queueFamilyIndex = m_graphicsFamily;
 	ci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-	if (vkCreateCommandPool(m_device, &ci, nullptr, &m_cmdPool) != VK_SUCCESS) return false;
+	if (vkCreateCommandPool(m_device, &ci, nullptr, &m_cmdPool) != VK_SUCCESS) { return false; }
 	VkCommandBufferAllocateInfo ai{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
 	ai.commandPool = m_cmdPool; ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount = 1;
 	return vkAllocateCommandBuffers(m_device, &ai, &m_cmdBuf) == VK_SUCCESS;
@@ -742,7 +750,7 @@ void VkDeviceImpl::endCommands() {
 void VkDeviceImpl::setRenderTargets(uint32_t rtCount, IRenderTarget* const* rts,
 									 IDepthStencil* ds, bool clearRT, bool clearDS) {
 	VkCommandBuffer cmd = currentCmdBuf;
-	if (!cmd) return;
+	if (!cmd) { return; }
 
 	// カラー RT のバリア (UNDEFINED/ShaderRead → ColorAttachment)
 	std::vector<VkRenderingAttachmentInfo> colorAtts(rtCount);
@@ -828,13 +836,13 @@ void VkDeviceImpl::setRenderTargets(uint32_t rtCount, IRenderTarget* const* rts,
 BufferHandle VkDeviceImpl::createBuffer(const GfxBufferDesc* desc) {
 	VkBufRes buf; buf.sz = desc->size;
 	VkBufferUsageFlags usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-	if ((uint32_t)desc->usage & (uint32_t)BufferUsage::Vertex)  usage |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
-	if ((uint32_t)desc->usage & (uint32_t)BufferUsage::Index)   usage |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
-	if ((uint32_t)desc->usage & (uint32_t)BufferUsage::Uniform) usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-	if ((uint32_t)desc->usage & (uint32_t)BufferUsage::Storage) usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+	if ((uint32_t)desc->usage & (uint32_t)BufferUsage::Vertex)  { usage |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT; }
+	if ((uint32_t)desc->usage & (uint32_t)BufferUsage::Index)   { usage |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT; }
+	if ((uint32_t)desc->usage & (uint32_t)BufferUsage::Uniform) { usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT; }
+	if ((uint32_t)desc->usage & (uint32_t)BufferUsage::Storage) { usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT; }
 	VkBufferCreateInfo ci{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
 	ci.size = desc->size; ci.usage = usage; ci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-	if (vkCreateBuffer(m_device, &ci, nullptr, &buf.vk) != VK_SUCCESS) return {};
+	if (vkCreateBuffer(m_device, &ci, nullptr, &buf.vk) != VK_SUCCESS) { return {}; }
 	VkMemoryRequirements req; vkGetBufferMemoryRequirements(m_device, buf.vk, &req);
 	bool isHost = (desc->usage == BufferUsage::Staging) || desc->initialData;
 	VkMemoryPropertyFlags mf = isHost
@@ -856,9 +864,12 @@ TextureHandle VkDeviceImpl::createTexture(const GfxTextureDesc* desc) {
 	ci.tiling=VK_IMAGE_TILING_OPTIMAL; ci.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED;
 	ci.usage=VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT;
 	ci.samples=VK_SAMPLE_COUNT_1_BIT; ci.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
-	if (vkCreateImage(m_device,&ci,nullptr,&tex.vk)!=VK_SUCCESS) return {};
+	if (vkCreateImage(m_device,&ci,nullptr,&tex.vk)!=VK_SUCCESS) { return {}; }
 	VkMemoryRequirements req; vkGetImageMemoryRequirements(m_device,tex.vk,&req);
-	if (!allocMem(req,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,tex.mem)) { vkDestroyImage(m_device,tex.vk,nullptr); return {}; }
+	if (!allocMem(req,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,tex.mem)) {
+		vkDestroyImage(m_device,tex.vk,nullptr);
+		return {};
+	}
 	vkBindImageMemory(m_device,tex.vk,tex.mem,0);
 	if (!makeImageView(tex.vk,toVkFormat(desc->format),VK_IMAGE_ASPECT_COLOR_BIT,tex.view)) {
 		vkDestroyImage(m_device,tex.vk,nullptr); vkFreeMemory(m_device,tex.mem,nullptr); return {};
@@ -886,8 +897,8 @@ void VkDeviceImpl::bindTexture  (TextureHandle,uint32_t) {}
 
 // 任意のコマンドバッファに draw を記録する汎用関数 (CommandBufferImpl から利用)
 void VkDeviceImpl::drawOnCmdBuf(VkCommandBuffer cb, const GfxDrawCmd* cmd) {
-	if (!cb) return;
-	if (!m_buffers.count(cmd->vertexBuffer.id) || !m_buffers.count(cmd->indexBuffer.id)) return;
+	if (!cb) { return; }
+	if (!m_buffers.count(cmd->vertexBuffer.id) || !m_buffers.count(cmd->indexBuffer.id)) { return; }
 	auto& vb = m_buffers.at(cmd->vertexBuffer.id);
 	auto& ib = m_buffers.at(cmd->indexBuffer.id);
 	VkDeviceSize off = 0;
@@ -901,7 +912,7 @@ void VkDeviceImpl::drawOnCmdBuf(VkCommandBuffer cb, const GfxDrawCmd* cmd) {
 void VkDeviceImpl::draw(const GfxDrawCmd* cmd) {
 	drawOnCmdBuf(currentCmdBuf, cmd);
 }
-void VkDeviceImpl::drawFullscreen() { if (currentCmdBuf) vkCmdDraw(currentCmdBuf,3,1,0,0); }
+void VkDeviceImpl::drawFullscreen() { if (currentCmdBuf) { vkCmdDraw(currentCmdBuf,3,1,0,0); } }
 uint64_t VkDeviceImpl::getVRAMUsageMB() const {
 	VkPhysicalDeviceMemoryBudgetPropertiesEXT bud{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
 	VkPhysicalDeviceMemoryProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2}; p2.pNext=&bud;
@@ -910,8 +921,9 @@ uint64_t VkDeviceImpl::getVRAMUsageMB() const {
 }
 uint32_t VkDeviceImpl::findMemType(uint32_t bits,VkMemoryPropertyFlags props) {
 	VkPhysicalDeviceMemoryProperties mem; vkGetPhysicalDeviceMemoryProperties(m_physDevice,&mem);
-	for (uint32_t i=0;i<mem.memoryTypeCount;++i)
-		if ((bits&(1u<<i))&&(mem.memoryTypes[i].propertyFlags&props)==props) return i;
+	for (uint32_t i=0;i<mem.memoryTypeCount;++i) {
+		if ((bits&(1u<<i))&&(mem.memoryTypes[i].propertyFlags&props)==props) { return i; }
+	}
 	return 0;
 }
 bool VkDeviceImpl::allocMem(VkMemoryRequirements req,VkMemoryPropertyFlags props,VkDeviceMemory& out) {
@@ -926,11 +938,15 @@ bool VkDeviceImpl::makeImageView(VkImage img,VkFormat fmt,VkImageAspectFlags asp
 	return vkCreateImageView(m_device,&ci,nullptr,&out)==VK_SUCCESS;
 }
 void VkDeviceImpl::shutdown() {
-	if (!m_device) return; vkDeviceWaitIdle(m_device);
+	if (!m_device) { return; } vkDeviceWaitIdle(m_device);
 	for (auto& [id,b]:m_buffers) { vkDestroyBuffer(m_device,b.vk,nullptr); vkFreeMemory(m_device,b.mem,nullptr); }
-	for (auto& [id,t]:m_textures){ vkDestroyImageView(m_device,t.view,nullptr); vkDestroyImage(m_device,t.vk,nullptr); vkFreeMemory(m_device,t.mem,nullptr); }
-	for (auto& [id,s]:m_shaders)   vkDestroyShaderModule(m_device,s.vk,nullptr);
-	if (m_cmdPool) vkDestroyCommandPool(m_device,m_cmdPool,nullptr);
+	for (auto& [id,t]:m_textures){
+		vkDestroyImageView(m_device,t.view,nullptr);
+		vkDestroyImage(m_device,t.vk,nullptr);
+		vkFreeMemory(m_device,t.mem,nullptr);
+	}
+	for (auto& [id,s]:m_shaders)   { vkDestroyShaderModule(m_device,s.vk,nullptr); }
+	if (m_cmdPool) { vkDestroyCommandPool(m_device,m_cmdPool,nullptr); }
 	vkDestroyDevice(m_device,nullptr); vkDestroyInstance(m_instance,nullptr);
 }
 
@@ -946,12 +962,12 @@ bool VkRenderTargetImpl::allocImage() {
 	ci.mipLevels=1; ci.arrayLayers=1; ci.format=toVkFormat(m_format);
 	ci.tiling=VK_IMAGE_TILING_OPTIMAL; ci.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED;
 	ci.usage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-	if (m_desc.allowUAV) ci.usage|=VK_IMAGE_USAGE_STORAGE_BIT;
+	if (m_desc.allowUAV) { ci.usage|=VK_IMAGE_USAGE_STORAGE_BIT; }
 	ci.samples=static_cast<VkSampleCountFlagBits>(m_desc.sampleCount);
 	ci.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
-	if (vkCreateImage(m_dev->device(),&ci,nullptr,&m_image)!=VK_SUCCESS) return false;
+	if (vkCreateImage(m_dev->device(),&ci,nullptr,&m_image)!=VK_SUCCESS) { return false; }
 	VkMemoryRequirements req; vkGetImageMemoryRequirements(m_dev->device(),m_image,&req);
-	if (!m_dev->allocMem(req,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,m_memory)) return false;
+	if (!m_dev->allocMem(req,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,m_memory)) { return false; }
 	vkBindImageMemory(m_dev->device(),m_image,m_memory,0);
 	m_layout=VK_IMAGE_LAYOUT_UNDEFINED; m_ownImage=true;
 	return makeView(m_image,toVkFormat(m_format),m_view);
@@ -978,12 +994,12 @@ bool VkRenderTargetImpl::createFromSwapBuffer(VkDeviceImpl* dev,VkImage image,
 }
 void VkRenderTargetImpl::destroy() { freeImage(); }
 bool VkRenderTargetImpl::resize(uint32_t w,uint32_t h) {
-	if (!m_ownImage||(w==m_width&&h==m_height)) return true;
+	if (!m_ownImage||(w==m_width&&h==m_height)) { return true; }
 	m_width=w; m_height=h; m_desc.width=w; m_desc.height=h;
 	freeImage(); return allocImage();
 }
 TextureHandle VkRenderTargetImpl::asTexture() {
-	if (!m_srvView) makeView(m_image,toVkFormat(m_format),m_srvView);
+	if (!m_srvView) { makeView(m_image,toVkFormat(m_format),m_srvView); }
 	return m_srvView ? TextureHandle{reinterpret_cast<uint64_t>(m_srvView)} : TextureHandle{};
 }
 
@@ -998,17 +1014,17 @@ bool VkDepthStencilImpl::allocImage() {
 	ci.usage=VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT|VK_IMAGE_USAGE_SAMPLED_BIT;
 	ci.samples=static_cast<VkSampleCountFlagBits>(m_desc.sampleCount);
 	ci.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
-	if (vkCreateImage(m_dev->device(),&ci,nullptr,&m_image)!=VK_SUCCESS) return false;
+	if (vkCreateImage(m_dev->device(),&ci,nullptr,&m_image)!=VK_SUCCESS) { return false; }
 	VkMemoryRequirements req; vkGetImageMemoryRequirements(m_dev->device(),m_image,&req);
-	if (!m_dev->allocMem(req,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,m_memory)) return false;
+	if (!m_dev->allocMem(req,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,m_memory)) { return false; }
 	vkBindImageMemory(m_dev->device(),m_image,m_memory,0);
 	m_layout=VK_IMAGE_LAYOUT_UNDEFINED;
 	return m_dev->makeImageView(m_image,toVkFormat(m_format),aspectOf(m_format),m_view);
 }
 void VkDepthStencilImpl::freeImage() {
-	if (m_view)   vkDestroyImageView(m_dev->device(),m_view,nullptr);
-	if (m_image)  vkDestroyImage(m_dev->device(),m_image,nullptr);
-	if (m_memory) vkFreeMemory(m_dev->device(),m_memory,nullptr);
+	if (m_view)   { vkDestroyImageView(m_dev->device(),m_view,nullptr); }
+	if (m_image)  { vkDestroyImage(m_dev->device(),m_image,nullptr); }
+	if (m_memory) { vkFreeMemory(m_dev->device(),m_memory,nullptr); }
 	m_view=VK_NULL_HANDLE; m_image=VK_NULL_HANDLE; m_memory=VK_NULL_HANDLE;
 }
 bool VkDepthStencilImpl::create(VkDeviceImpl* dev,const GfxDepthStencilDesc* desc) {
@@ -1018,7 +1034,7 @@ bool VkDepthStencilImpl::create(VkDeviceImpl* dev,const GfxDepthStencilDesc* des
 }
 void VkDepthStencilImpl::destroy() { freeImage(); }
 bool VkDepthStencilImpl::resize(uint32_t w,uint32_t h) {
-	if (w==m_width&&h==m_height) return true;
+	if (w==m_width&&h==m_height) { return true; }
 	m_width=w; m_height=h; m_desc.width=w; m_desc.height=h;
 	freeImage(); return allocImage();
 }
@@ -1038,10 +1054,10 @@ bool VkSwapChainImpl::create(VkDeviceImpl* dev,const GfxSwapChainDesc* desc) {
 		VkWin32SurfaceCreateInfoKHR sci{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
 		sci.hinstance=GetModuleHandle(nullptr);
 		sci.hwnd=static_cast<HWND>(desc->nativeWindowHandle);
-		if (vkCreateWin32SurfaceKHR(dev->instance(),&sci,nullptr,&m_surface)!=VK_SUCCESS) return false;
+		if (vkCreateWin32SurfaceKHR(dev->instance(),&sci,nullptr,&m_surface)!=VK_SUCCESS) { return false; }
 #endif
 	}
-	if (!createSyncObjects()) return false;
+	if (!createSyncObjects()) { return false; }
 	return (!m_surface) || buildSwapchain(desc->width,desc->height);
 }
 
@@ -1049,17 +1065,17 @@ bool VkSwapChainImpl::createSyncObjects() {
 	VkCommandPoolCreateInfo pci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
 	pci.queueFamilyIndex=m_dev->graphicsFamily();
 	pci.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-	if (vkCreateCommandPool(m_dev->device(),&pci,nullptr,&m_cmdPool)!=VK_SUCCESS) return false;
+	if (vkCreateCommandPool(m_dev->device(),&pci,nullptr,&m_cmdPool)!=VK_SUCCESS) { return false; }
 	VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
 	ai.commandPool=m_cmdPool; ai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 	ai.commandBufferCount=m_framesInFlight;
-	if (vkAllocateCommandBuffers(m_dev->device(),&ai,m_cmdBufs)!=VK_SUCCESS) return false;
+	if (vkAllocateCommandBuffers(m_dev->device(),&ai,m_cmdBufs)!=VK_SUCCESS) { return false; }
 	VkSemaphoreCreateInfo sci{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
 	VkFenceCreateInfo fci{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO}; fci.flags=VK_FENCE_CREATE_SIGNALED_BIT;
 	for (uint32_t i=0;i<m_framesInFlight;++i) {
-		if (vkCreateSemaphore(m_dev->device(),&sci,nullptr,&m_imageAvail[i])!=VK_SUCCESS) return false;
-		if (vkCreateSemaphore(m_dev->device(),&sci,nullptr,&m_renderDone[i])!=VK_SUCCESS) return false;
-		if (vkCreateFence    (m_dev->device(),&fci,nullptr,&m_inFlight[i])  !=VK_SUCCESS) return false;
+		if (vkCreateSemaphore(m_dev->device(),&sci,nullptr,&m_imageAvail[i])!=VK_SUCCESS) { return false; }
+		if (vkCreateSemaphore(m_dev->device(),&sci,nullptr,&m_renderDone[i])!=VK_SUCCESS) { return false; }
+		if (vkCreateFence    (m_dev->device(),&fci,nullptr,&m_inFlight[i])  !=VK_SUCCESS) { return false; }
 	}
 	return true;
 }
@@ -1073,7 +1089,7 @@ bool VkSwapChainImpl::buildSwapchain(uint32_t w,uint32_t h) {
 	vkGetPhysicalDeviceSurfaceFormatsKHR(m_dev->physDevice(),m_surface,&fmtCnt,fmts.data());
 	VkSurfaceFormatKHR chosen=fmts[0];
 	VkFormat want=toVkFormat(m_format);
-	for (auto& f:fmts) if (f.format==want){chosen=f;break;}
+	for (auto& f:fmts) { if (f.format==want){chosen=f;break;} }
 	m_vkFormat=chosen.format;
 	m_extent=(caps.currentExtent.width!=UINT32_MAX)?caps.currentExtent
 			 :VkExtent2D{std::clamp(w,caps.minImageExtent.width,caps.maxImageExtent.width),
@@ -1081,7 +1097,7 @@ bool VkSwapChainImpl::buildSwapchain(uint32_t w,uint32_t h) {
 	// m_framesInFlight (bufferCount) を要求枚数として使う。
 	// ドライバの minImageCount を下回らないようにクランプする。
 	uint32_t cnt = std::max(m_framesInFlight, caps.minImageCount);
-	if (caps.maxImageCount > 0) cnt = std::min(cnt, caps.maxImageCount);
+	if (caps.maxImageCount > 0) { cnt = std::min(cnt, caps.maxImageCount); }
 	VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
 	ci.surface=m_surface; ci.minImageCount=cnt;
 	ci.imageFormat=chosen.format; ci.imageColorSpace=chosen.colorSpace;
@@ -1091,8 +1107,8 @@ bool VkSwapChainImpl::buildSwapchain(uint32_t w,uint32_t h) {
 	ci.preTransform=caps.currentTransform; ci.compositeAlpha=VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
 	ci.presentMode=VK_PRESENT_MODE_FIFO_KHR; ci.clipped=VK_TRUE; ci.oldSwapchain=m_swapchain;
 	VkSwapchainKHR newSC=VK_NULL_HANDLE;
-	if (vkCreateSwapchainKHR(m_dev->device(),&ci,nullptr,&newSC)!=VK_SUCCESS) return false;
-	if (m_swapchain) vkDestroySwapchainKHR(m_dev->device(),m_swapchain,nullptr);
+	if (vkCreateSwapchainKHR(m_dev->device(),&ci,nullptr,&newSC)!=VK_SUCCESS) { return false; }
+	if (m_swapchain) { vkDestroySwapchainKHR(m_dev->device(),m_swapchain,nullptr); }
 	m_swapchain=newSC;
 	vkGetSwapchainImagesKHR(m_dev->device(),m_swapchain,&m_imageCount,nullptr);
 	std::vector<VkImage> images(m_imageCount);
@@ -1100,26 +1116,31 @@ bool VkSwapChainImpl::buildSwapchain(uint32_t w,uint32_t h) {
 	for (uint32_t i=0;i<m_imageCount;++i) {
 		if (m_backRTs[i]) { m_backRTs[i]->destroy(); delete m_backRTs[i]; }
 		m_backRTs[i]=new VkRenderTargetImpl();
-		if (!m_backRTs[i]->createFromSwapBuffer(m_dev,images[i],m_vkFormat,m_format,m_extent.width,m_extent.height)) return false;
+		if (!m_backRTs[i]->createFromSwapBuffer(m_dev,images[i],m_vkFormat,m_format,m_extent.width,m_extent.height)) {
+			return false;
+		}
 	}
 	return true;
 }
 
 void VkSwapChainImpl::destroySwapchain() {
-	for (uint32_t i=0;i<m_imageCount;++i) if (m_backRTs[i]){m_backRTs[i]->destroy();delete m_backRTs[i];m_backRTs[i]=nullptr;}
-	if (m_swapchain) vkDestroySwapchainKHR(m_dev->device(),m_swapchain,nullptr); m_swapchain=VK_NULL_HANDLE;
+	for (uint32_t i=0;i<m_imageCount;++i) {
+		if (m_backRTs[i]){m_backRTs[i]->destroy();delete m_backRTs[i];m_backRTs[i]=nullptr;}
+	}
+	if (m_swapchain) { vkDestroySwapchainKHR(m_dev->device(),m_swapchain,nullptr); } m_swapchain=VK_NULL_HANDLE;
 }
 
 bool VkSwapChainImpl::resize(uint32_t w,uint32_t h) {
-	if (!m_surface) return true;
+	if (!m_surface) { return true; }
 	vkDeviceWaitIdle(m_dev->device()); destroySwapchain();
 	return buildSwapchain(w,h);
 }
 
 bool VkSwapChainImpl::acquireNextBuffer() {
 	vkWaitForFences(m_dev->device(),1,&m_inFlight[m_frameIdx],VK_TRUE,UINT64_MAX);
-	if (m_swapchain)
+	if (m_swapchain) {
 		vkAcquireNextImageKHR(m_dev->device(),m_swapchain,UINT64_MAX,m_imageAvail[m_frameIdx],VK_NULL_HANDLE,&m_imageIdx);
+	}
 	vkResetFences(m_dev->device(),1,&m_inFlight[m_frameIdx]);
 	VkCommandBuffer cmd=m_cmdBufs[m_frameIdx];
 	vkResetCommandBuffer(cmd,0);
@@ -1131,7 +1152,7 @@ bool VkSwapChainImpl::acquireNextBuffer() {
 }
 
 IRenderTarget* VkSwapChainImpl::getRenderTarget() {
-	if (!m_backRTs[m_imageIdx]) return nullptr;
+	if (!m_backRTs[m_imageIdx]) { return nullptr; }
 	m_currentRT.vtable=VkRenderTargetImpl::getVTable();
 	m_currentRT.self  =m_backRTs[m_imageIdx];
 	return &m_currentRT;
@@ -1178,6 +1199,6 @@ void VkSwapChainImpl::destroy() {
 		vkDestroySemaphore(m_dev->device(),m_renderDone[i],nullptr);
 		vkDestroyFence    (m_dev->device(),m_inFlight[i],  nullptr);
 	}
-	if (m_cmdPool) vkDestroyCommandPool(m_dev->device(),m_cmdPool,nullptr);
-	if (m_surface) vkDestroySurfaceKHR(m_dev->instance(),m_surface,nullptr);
+	if (m_cmdPool) { vkDestroyCommandPool(m_dev->device(),m_cmdPool,nullptr); }
+	if (m_surface) { vkDestroySurfaceKHR(m_dev->instance(),m_surface,nullptr); }
 }

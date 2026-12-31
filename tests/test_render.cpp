@@ -43,8 +43,9 @@ TEST_CASE("ヘッドレスでオフスクリーンに描画しても D3D12 の�
 	GraphicsEngine engine;
 	REQUIRE_MESSAGE(engine.init(makeConfig(log, "gfx_tests_render")), engine.lastError());
 	MESSAGE("adapter: ", engine.adapterName());
-	for (const auto& s : log.infos())
+	for (const auto& s : log.infos()) {
 		MESSAGE("info: ", s);
+	}
 
 	// ---- リソース ----
 	IRenderTarget* rt = engine.createRenderTarget({ 256, 256, PixelFormat::RGBA8_UNORM, 1, false, true, { 0, 0, 0, 1 }, "TestRT" });
@@ -87,8 +88,7 @@ TEST_CASE("ヘッドレスでオフスクリーンに描画しても D3D12 の�
 
 	// ---- 描画 ----
 	constexpr int kFrames = 8;
-	for (int frame = 0; frame < kFrames; ++frame)
-	{
+	for (int frame = 0; frame < kFrames; ++frame) {
 		// Uniform バッファは毎フレーム更新する (実行中のフレームと別のバージョンに書き込まれる)
 		const float color[4] = { frame / float(kFrames), 0.5f, 0.25f, 1.0f };
 		REQUIRE(engine.updateBuffer(colorBuf, color, sizeof(color)));
@@ -120,11 +120,11 @@ TEST_CASE("ヘッドレスでオフスクリーンに描画しても D3D12 の�
 	// ---- GPU が実行したことをタイムスタンプで確認する (完了まで最大 10 秒待つ) ----
 	uint64_t ts[2] = {};
 	bool     resolved = false;
-	for (int i = 0; i < 1000 && !resolved; ++i)
-	{
+	for (int i = 0; i < 1000 && !resolved; ++i) {
 		resolved = engine.readQueryResults(queries, 0, 2, ts);
-		if (!resolved)
+		if (!resolved) {
 			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
 	}
 	CHECK(resolved);
 	CHECK(ts[1] >= ts[0]);
@@ -141,8 +141,9 @@ TEST_CASE("ヘッドレスでオフスクリーンに描画しても D3D12 の�
 	engine.shutdown();
 
 	const auto problems = log.problems();
-	for (const auto& s : problems)
+	for (const auto& s : problems) {
 		MESSAGE("D3D12: ", s);
+	}
 	CHECK(problems.empty());
 }
 
@@ -171,11 +172,11 @@ TEST_CASE("リードバック: GPU でコピーした内容を CPU で読む (AB
 	cb->release();
 
 	bool ok = false;
-	for (int i = 0; i < 1000 && !ok; ++i)
-	{
+	for (int i = 0; i < 1000 && !ok; ++i) {
 		ok = engine.readBuffer(back, 0, sizeof(out), out);
-		if (!ok)
+		if (!ok) {
 			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
 	}
 	REQUIRE(ok);
 	CHECK(out[0] == 1u);
@@ -195,7 +196,8 @@ TEST_CASE("リードバック: GPU でコピーした内容を CPU で読む (AB
 
 	// readBuffer の誤用はエンジンのメッセージ (stderr) だけで、D3D12 のエラーではない
 	const auto problems = log.problems();
-	for (const auto& s : problems)
+	for (const auto& s : problems) {
 		MESSAGE("D3D12: ", s);
+	}
 	CHECK(problems.empty());
 }

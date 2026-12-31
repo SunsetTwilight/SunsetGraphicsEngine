@@ -86,9 +86,11 @@ public:
 	// 見つからなければ UINT32_MAX
 	uint32_t cbvSlot(uint32_t bindRegister) const
 	{
-		for (uint32_t i = 0; i < m_slots.cbvCount; ++i)
-			if (m_slots.cbvBindRegisters[i] == bindRegister)
+		for (uint32_t i = 0; i < m_slots.cbvCount; ++i) {
+			if (m_slots.cbvBindRegisters[i] == bindRegister) {
 				return m_slots.cbvRootSlots[i];
+			}
+		}
 		return UINT32_MAX;
 	}
 
@@ -128,10 +130,12 @@ struct DX12PSOKey
 	{
 		if (vsId != o.vsId || psId != o.psId
 		 || rtvCount != o.rtvCount || dsvFmt != o.dsvFmt
-		 || layoutHash != o.layoutHash)
+		 || layoutHash != o.layoutHash) {
 			return false;
-		for (uint32_t i = 0; i < rtvCount; ++i)
-			if (rtvFmts[i] != o.rtvFmts[i]) return false;
+		}
+		for (uint32_t i = 0; i < rtvCount; ++i) {
+			if (rtvFmts[i] != o.rtvFmts[i]) { return false; }
+		}
 		return true;
 	}
 };
@@ -142,8 +146,9 @@ struct DX12PSOKeyHash
 	{
 		size_t h = std::hash<uint64_t>{}(k.vsId);
 		h ^= std::hash<uint64_t>{}(k.psId)                                   + 0x9e3779b9 + (h << 6) + (h >> 2);
-		for (uint32_t i = 0; i < k.rtvCount; ++i)
+		for (uint32_t i = 0; i < k.rtvCount; ++i) {
 			h ^= std::hash<uint32_t>{}(static_cast<uint32_t>(k.rtvFmts[i])) + 0x9e3779b9 + (h << 6) + (h >> 2);
+		}
 		h ^= std::hash<uint32_t>{}(static_cast<uint32_t>(k.dsvFmt))          + 0x9e3779b9 + (h << 6) + (h >> 2);
 		h ^= std::hash<uint64_t>{}(k.layoutHash)                              + 0x9e3779b9 + (h << 6) + (h >> 2);
 		return h;

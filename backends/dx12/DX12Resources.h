@@ -218,8 +218,7 @@ struct DX12QueryPoolRes
 
 	D3D12_QUERY_TYPE queryType() const
 	{
-		switch (type)
-		{
+		switch (type) {
 		case GfxQueryType::Occlusion:       return D3D12_QUERY_TYPE_OCCLUSION;
 		case GfxQueryType::BinaryOcclusion: return D3D12_QUERY_TYPE_BINARY_OCCLUSION;
 		default:                            return D3D12_QUERY_TYPE_TIMESTAMP;

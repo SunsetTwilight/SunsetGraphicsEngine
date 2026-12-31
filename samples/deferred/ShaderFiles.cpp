@@ -21,8 +21,9 @@ static fs::path executableDir()
 {
 #if defined(_WIN32)
 	wchar_t buf[MAX_PATH] = {};
-	if (GetModuleFileNameW(nullptr, buf, MAX_PATH) > 0)
+	if (GetModuleFileNameW(nullptr, buf, MAX_PATH) > 0) {
 		return fs::path(buf).parent_path();
+	}
 #endif
 	return fs::current_path();
 }
@@ -31,8 +32,9 @@ std::string loadShaderSource(const char* name)
 {
 	const fs::path path = executableDir() / "shaders" / name;
 	std::ifstream in(path, std::ios::binary);
-	if (!in)
+	if (!in) {
 		throw std::runtime_error("[Error] シェーダーファイルが見つかりません: " + path.string());
+	}
 
 	std::ostringstream ss;
 	ss << in.rdbuf();
@@ -46,8 +48,9 @@ std::vector<fs::path> shaderSearchPaths()
 	std::error_code ec;
 	const std::string utf8   = GFX_SAMPLE_SHADER_SOURCE_DIR;   // CMake のパス (UTF-8)
 	const fs::path    source = fs::path(std::u8string(utf8.begin(), utf8.end()));
-	if (fs::is_directory(source, ec))
+	if (fs::is_directory(source, ec)) {
 		dirs.push_back(source);
+	}
 #endif
 	dirs.push_back(executableDir() / "shaders");
 	return dirs;

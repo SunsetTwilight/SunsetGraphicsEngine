@@ -10,14 +10,13 @@
 // ============================================================
 BLASHandle DX12DeviceImpl::createBLAS(const GfxBLASDesc* desc)
 {
-	if (!supportsRaytracing())
-	{
+	if (!supportsRaytracing()) {
 		OutputDebugStringA("[GfxEngine] createBLAS: DXR not supported\n");
 		return {};
 	}
 
 	const auto* vbRes = getBuffer(desc->vertexBuffer.id);
-	if (!vbRes || !vbRes->res) return {};
+	if (!vbRes || !vbRes->res) { return {}; }
 
 	D3D12_GPU_VIRTUAL_ADDRESS vbAddr =
 		vbRes->res->GetGPUVirtualAddress() + desc->positionOffset;
@@ -32,11 +31,9 @@ BLASHandle DX12DeviceImpl::createBLAS(const GfxBLASDesc* desc)
 	tri.VertexCount                = desc->vertexCount;
 	tri.VertexFormat               = DXGI_FORMAT_R32G32B32_FLOAT;
 
-	if (desc->indexBuffer.valid())
-	{
+	if (desc->indexBuffer.valid()) {
 		const auto* ibRes = getBuffer(desc->indexBuffer.id);
-		if (ibRes && ibRes->res)
-		{
+		if (ibRes && ibRes->res) {
 			tri.IndexBuffer = ibRes->res->GetGPUVirtualAddress();
 			tri.IndexCount  = desc->indexCount;
 			tri.IndexFormat = DXGI_FORMAT_R32_UINT;
@@ -52,7 +49,7 @@ BLASHandle DX12DeviceImpl::createBLAS(const GfxBLASDesc* desc)
 
 	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO prebuild = {};
 	m_device->GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &prebuild);
-	if (prebuild.ResultDataMaxSizeInBytes == 0) return {};
+	if (prebuild.ResultDataMaxSizeInBytes == 0) { return {}; }
 
 	auto makeASBuffer = [&](uint64_t size, D3D12_RESOURCE_STATES initState) -> ComPtr<ID3D12Resource>
 	{
@@ -80,7 +77,7 @@ BLASHandle DX12DeviceImpl::createBLAS(const GfxBLASDesc* desc)
 	                            D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE);
 	blas.scratch = makeASBuffer(prebuild.ScratchDataSizeInBytes,
 	                            D3D12_RESOURCE_STATE_COMMON);
-	if (!blas.result || !blas.scratch) return {};
+	if (!blas.result || !blas.scratch) { return {}; }
 
 	// GPU コマンドで BLAS を構築する
 	ComPtr<ID3D12CommandAllocator> alloc;
@@ -118,8 +115,7 @@ BLASHandle DX12DeviceImpl::createBLAS(const GfxBLASDesc* desc)
 	cl->ResourceBarrier(1, &barrier);
 	executeAndWait(m_cmdQueue.Get(), cl.Get(), m_device.Get());
 
-	if (desc->debugName)
-	{
+	if (desc->debugName) {
 		wchar_t wname[128];
 		MultiByteToWideChar(CP_UTF8, 0, desc->debugName, -1, wname, 128);
 		blas.result->SetName(wname);
@@ -133,8 +129,9 @@ BLASHandle DX12DeviceImpl::createBLAS(const GfxBLASDesc* desc)
 void DX12DeviceImpl::destroyBLAS(BLASHandle h)
 {
 	auto it = m_blasMap.find(h.id);
-	if (it == m_blasMap.end())
+	if (it == m_blasMap.end()) {
 		return;
+	}
 
 	// TLAS が GPU アドレスで参照しているため遅延解放する
 	deferRelease(it->second.result);
@@ -155,8 +152,7 @@ static void fillInstanceBuffer(
 {
 	D3D12_RAYTRACING_INSTANCE_DESC* mapped = nullptr;
 	buf->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
-	for (uint32_t i = 0; i < count; ++i)
-	{
+	for (uint32_t i = 0; i < count; ++i) {
 		const auto& inst = instances[i];
 		auto& d = mapped[i];
 		memset(&d, 0, sizeof(d));
@@ -170,8 +166,9 @@ static void fillInstanceBuffer(
 		d.Flags                               = D3D12_RAYTRACING_INSTANCE_FLAG_NONE;
 
 		auto it = blasMap.find(inst.blas.id);
-		if (it != blasMap.end())
+		if (it != blasMap.end()) {
 			d.AccelerationStructure = it->second.result->GetGPUVirtualAddress();
+		}
 	}
 	D3D12_RANGE writeRange = { 0, sizeof(D3D12_RAYTRACING_INSTANCE_DESC) * count };
 	buf->Unmap(0, &writeRange);
@@ -179,7 +176,7 @@ static void fillInstanceBuffer(
 
 TLASHandle DX12DeviceImpl::createTLAS(const GfxTLASInstance* instances, uint32_t count)
 {
-	if (!supportsRaytracing() || count == 0) return {};
+	if (!supportsRaytracing() || count == 0) { return {}; }
 
 	// インスタンス記述子バッファ（Upload ヒープ）
 	const uint64_t instBufSize = sizeof(D3D12_RAYTRACING_INSTANCE_DESC) * count;
@@ -210,7 +207,7 @@ TLASHandle DX12DeviceImpl::createTLAS(const GfxTLASInstance* instances, uint32_t
 
 	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO prebuild = {};
 	m_device->GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &prebuild);
-	if (prebuild.ResultDataMaxSizeInBytes == 0) return {};
+	if (prebuild.ResultDataMaxSizeInBytes == 0) { return {}; }
 
 	auto makeASBuffer2 = [&](uint64_t size, D3D12_RESOURCE_STATES initState) -> ComPtr<ID3D12Resource>
 	{
@@ -239,7 +236,7 @@ TLASHandle DX12DeviceImpl::createTLAS(const GfxTLASInstance* instances, uint32_t
 	tlas.instanceBuf  = instBuf;
 	tlas.maxInstances = count;
 	tlas.builtCount   = count;
-	if (!tlas.result || !tlas.scratch) return {};
+	if (!tlas.result || !tlas.scratch) { return {}; }
 
 	// GPU コマンドで TLAS を構築する
 	ComPtr<ID3D12CommandAllocator> alloc;
@@ -285,8 +282,9 @@ TLASHandle DX12DeviceImpl::createTLAS(const GfxTLASInstance* instances, uint32_t
 void DX12DeviceImpl::destroyTLAS(TLASHandle h)
 {
 	auto it = m_tlasMap.find(h.id);
-	if (it == m_tlasMap.end())
+	if (it == m_tlasMap.end()) {
 		return;
+	}
 
 	deferRelease(it->second.result);
 	deferRelease(it->second.scratch);
@@ -297,10 +295,10 @@ void DX12DeviceImpl::destroyTLAS(TLASHandle h)
 void DX12DeviceImpl::updateTLAS(TLASHandle h, const GfxTLASInstance* instances, uint32_t count)
 {
 	auto it = m_tlasMap.find(h.id);
-	if (it == m_tlasMap.end()) return;
+	if (it == m_tlasMap.end()) { return; }
 
 	auto& tlas = it->second;
-	if (count == 0 || count > tlas.maxInstances) return;
+	if (count == 0 || count > tlas.maxInstances) { return; }
 
 	// インスタンスバッファを更新 (CPU 書き込み)
 	// 前回のビルドは executeAndWait で完了済みのため、上書きしても競合しない
@@ -313,8 +311,9 @@ void DX12DeviceImpl::updateTLAS(TLASHandle h, const GfxTLASInstance* instances, 
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs = {};
 	inputs.Type          = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
 	inputs.Flags         = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE;
-	if (canUpdate)
+	if (canUpdate) {
 		inputs.Flags    |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE;
+	}
 	inputs.NumDescs      = count;
 	inputs.DescsLayout   = D3D12_ELEMENTS_LAYOUT_ARRAY;
 	inputs.InstanceDescs = tlas.instanceBuf->GetGPUVirtualAddress();
@@ -351,8 +350,8 @@ void DX12DeviceImpl::updateTLAS(TLASHandle h, const GfxTLASInstance* instances, 
 // ============================================================
 RTPipelineHandle DX12DeviceImpl::createRTPipeline(const GfxRTPipelineDesc* desc)
 {
-	if (!supportsRaytracing()) return {};
-	if (!desc->raygenSource || !desc->missSource || !desc->closestHitSource) return {};
+	if (!supportsRaytracing()) { return {}; }
+	if (!desc->raygenSource || !desc->missSource || !desc->closestHitSource) { return {}; }
 	// 3つのシェーダーソースを1つの lib としてコンパイルする
 	// 各ソースをそのまま結合する（重複定義は各ソース側で避けること）
 	std::string combined =
@@ -363,8 +362,9 @@ RTPipelineHandle DX12DeviceImpl::createRTPipeline(const GfxRTPipelineDesc* desc)
 	DX12ShaderOutput compiled;
 	const bool compiledOk = m_shaderCompiler.compileLibrary(combined.c_str(), "lib_6_3", compiled);
 	reportShaderMessages("createRTPipeline", nullptr, compiled.messages, !compiledOk);
-	if (!compiledOk)
+	if (!compiledOk) {
 		return {};
+	}
 	const std::vector<uint8_t>& bytecode = compiled.bytecode;
 
 	// エントリポイント名
@@ -481,8 +481,7 @@ RTPipelineHandle DX12DeviceImpl::createRTPipeline(const GfxRTPipelineDesc* desc)
 	soDesc.pSubobjects   = subs.data();
 
 	DX12RTPipelineRes rt;
-	if (FAILED(m_device->CreateStateObject(&soDesc, IID_PPV_ARGS(&rt.pso))))
-	{
+	if (FAILED(m_device->CreateStateObject(&soDesc, IID_PPV_ARGS(&rt.pso)))) {
 		OutputDebugStringA("[GfxEngine] createRTPipeline: CreateStateObject failed\n");
 		return {};
 	}
@@ -519,8 +518,7 @@ RTPipelineHandle DX12DeviceImpl::createRTPipeline(const GfxRTPipelineDesc* desc)
 	rt.tableStride = stride;
 	rt.tableSize   = tableSize;
 
-	if (desc->debugName)
-	{
+	if (desc->debugName) {
 		wchar_t wname[128];
 		MultiByteToWideChar(CP_UTF8, 0, desc->debugName, -1, wname, 128);
 		rt.pso->SetName(wname);
@@ -536,8 +534,9 @@ RTPipelineHandle DX12DeviceImpl::createRTPipeline(const GfxRTPipelineDesc* desc)
 void DX12DeviceImpl::destroyRTPipeline(RTPipelineHandle h)
 {
 	auto it = m_rtPipelineMap.find(h.id);
-	if (it == m_rtPipelineMap.end())
+	if (it == m_rtPipelineMap.end()) {
 		return;
+	}
 
 	// 実行中の DispatchRays が参照している可能性があるため遅延解放する
 	deferRelease(it->second.pso);

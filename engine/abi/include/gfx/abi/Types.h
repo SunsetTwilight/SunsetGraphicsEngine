@@ -63,8 +63,7 @@ struct GfxVertexLayout
 		PixelFormat     fmt,
 		uint32_t        byteOffset)
 	{
-		if (elementCount < MAX_ELEMENTS)
-		{
+		if (elementCount < MAX_ELEMENTS) {
 			elements[elementCount++] = { attr, fmt, byteOffset };
 		}
 		return *this;
@@ -74,8 +73,7 @@ struct GfxVertexLayout
 	uint64_t hash() const
 	{
 		uint64_t h = stride;
-		for (uint32_t i = 0; i < elementCount; ++i)
-		{
+		for (uint32_t i = 0; i < elementCount; ++i) {
 			h ^= (static_cast<uint64_t>(elements[i].offset)                    << 0)
 			   | (static_cast<uint64_t>(elements[i].attribute)                 << 16)
 			   | (static_cast<uint64_t>(static_cast<uint32_t>(elements[i].format)) << 24);
@@ -380,8 +378,7 @@ struct GfxRootSignatureDesc
 		uint32_t         descriptorCount = 1,
 		uint32_t         registerSpace   = 0)
 	{
-		if (paramCount < MAX_PARAMS)
-		{
+		if (paramCount < MAX_PARAMS) {
 			auto& p          = params[paramCount++];
 			p.type           = type;
 			p.visibility     = visibility;

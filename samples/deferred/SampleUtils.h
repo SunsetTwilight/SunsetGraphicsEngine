@@ -17,36 +17,42 @@
 template <typename T>
 T* check(T* ptr, const char* msg)
 {
-	if (!ptr)
+	if (!ptr) {
 		throw std::runtime_error(std::string("[Error] ") + msg);
+	}
 	return ptr;
 }
 
 // BufferHandle / ShaderHandle / TextureHandle / SamplerHandle のバリデーション
 inline void checkHandle(BufferHandle  h, const char* msg)
 {
-	if (!h.valid())
+	if (!h.valid()) {
 		throw std::runtime_error(std::string("[Error] ") + msg);
+	}
 }
 inline void checkHandle(ShaderHandle  h, const char* msg)
 {
-	if (!h.valid())
+	if (!h.valid()) {
 		throw std::runtime_error(std::string("[Error] ") + msg);
+	}
 }
 inline void checkHandle(TextureHandle h, const char* msg)
 {
-	if (!h.valid())
+	if (!h.valid()) {
 		throw std::runtime_error(std::string("[Error] ") + msg);
+	}
 }
 inline void checkHandle(SamplerHandle h, const char* msg)
 {
-	if (!h.valid())
+	if (!h.valid()) {
 		throw std::runtime_error(std::string("[Error] ") + msg);
+	}
 }
 inline void checkHandle(BindingLayoutHandle h, const char* msg)
 {
-	if (!h.valid())
+	if (!h.valid()) {
 		throw std::runtime_error(std::string("[Error] ") + msg);
+	}
 }
 
 // ---------------------------------------------------
@@ -57,21 +63,19 @@ inline void checkHandle(BindingLayoutHandle h, const char* msg)
 inline void dumpBySchema(const GfxStructInfo* si, const void* obj, int indent)
 {
 	const std::string pad(static_cast<size_t>(indent) * 2, ' ');
-	for (uint32_t i = 0; i < si->fieldCount; ++i)
-	{
+	for (uint32_t i = 0; i < si->fieldCount; ++i) {
 		const GfxFieldInfo& f = si->fields[i];
 		const uint32_t count  = (f.type == GfxFieldType::Char) ? 1u : f.arrayCount;
 		const uint32_t shown  = count < 2u ? count : 2u;
-		for (uint32_t k = 0; k < shown; ++k)
-		{
+		for (uint32_t k = 0; k < shown; ++k) {
 			const void* p = gfxFieldPtr(obj, f, k);
 			std::cout << pad << f.name;
-			if (count > 1)
+			if (count > 1) {
 				std::cout << "[" << k << "]";
+			}
 			std::cout << " (+" << (f.offset + f.size * k) << ")";
 
-			switch (f.type)
-			{
+			switch (f.type) {
 			case GfxFieldType::Struct:
 				std::cout << " : " << f.structInfo->name << "\n";
 				dumpBySchema(f.structInfo, p, indent + 1);
@@ -110,13 +114,11 @@ inline void dumpBySchema(const GfxStructInfo* si, const void* obj, int indent)
 				const uint64_t v = gfxReadUnsigned(p, f.size);
 				std::cout << " = " << f.enumInfo->name << "(";
 				bool first = true;
-				for (uint32_t b = 0; b < f.enumInfo->valueCount; ++b)
-				{
+				for (uint32_t b = 0; b < f.enumInfo->valueCount; ++b) {
 					const GfxEnumerator& e = f.enumInfo->values[b];
 					// 単一ビットの列挙子だけを出す (All などの合成値は除く)
 					const bool singleBit = e.value != 0 && (e.value & (e.value - 1)) == 0;
-					if (singleBit && (v & e.value) == e.value)
-					{
+					if (singleBit && (v & e.value) == e.value) {
 						std::cout << (first ? "" : "|") << e.name;
 						first = false;
 					}
@@ -140,12 +142,14 @@ inline void dumpBySchema(const GfxStructInfo* si, const void* obj, int indent)
 			}
 			std::cout << "\n";
 		}
-		if (count > shown)
+		if (count > shown) {
 			std::cout << pad << f.name << "[" << shown << ".." << (count - 1) << "] ...\n";
+		}
 	}
 }
 inline void checkHandle(PipelineHandle h, const char* msg)
 {
-	if (!h.valid())
+	if (!h.valid()) {
 		throw std::runtime_error(std::string("[Error] ") + msg);
+	}
 }

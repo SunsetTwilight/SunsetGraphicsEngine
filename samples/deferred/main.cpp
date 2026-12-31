@@ -35,8 +35,7 @@ int main()
 {
 	// Windows タイマー精度を 1ms に設定してスケジューリングスパイクを軽減する
 	timeBeginPeriod(1);
-	try
-	{
+	try {
 		// ---------------------------------------------------
 		//  1. デバイス初期化
 		// ---------------------------------------------------
@@ -51,23 +50,26 @@ int main()
 #endif
 
 		GraphicsEngine engine;
-		if (!engine.init(devCfg))
+		if (!engine.init(devCfg)) {
 			throw std::runtime_error("[Error] engine.init() failed");
+		}
 
 		std::cout << "Adapter: " << engine.adapterName() << "\n";
 
 		// シェーダーのホットリロード: .hlsl を保存すると、そのシェーダーとパイプラインを作り直す。
 		// ビルドツリーでは samples/deferred/shaders/ (ソース) を、それ以外では exe の横の shaders/ を使う
 		ShaderLibrary shaders(engine);
-		for (const auto& dir : shaderSearchPaths())
+		for (const auto& dir : shaderSearchPaths()) {
 			shaders.addSearchPath(dir);
+		}
 		shaders.setOnReload([](ShaderHandle, const std::string& path, bool ok) {
 			std::cout << (ok ? "[HotReload] reloaded: " : "[HotReload] failed (keeping the previous shader): ") << path << "\n";
 		});
 		auto loadShader = [&](const char* file, ShaderStage stage) {
 			ShaderHandle h = shaders.load(file, stage);
-			if (!h.valid())
+			if (!h.valid()) {
 				throw std::runtime_error("[Error] " + shaders.lastError());
+			}
 			return h;
 		};
 
@@ -358,8 +360,7 @@ int main()
 		{
 			char   buf[8] = {};
 			size_t len    = 0;
-			if (getenv_s(&len, buf, sizeof(buf), "GFX_EXAMPLE_DUMP_SCHEMA") == 0 && len > 0 && buf[0] == '1')
-			{
+			if (getenv_s(&len, buf, sizeof(buf), "GFX_EXAMPLE_DUMP_SCHEMA") == 0 && len > 0 && buf[0] == '1') {
 				std::cout << "---- " << gfxStructInfo<GfxGraphicsPipelineDesc>()->name << " (LightingPipeline) ----\n";
 				dumpBySchema(gfxStructInfo<GfxGraphicsPipelineDesc>(), &lightPipeDesc, 0);
 				std::cout << "---- " << gfxStructInfo<GfxBindingLayoutDesc>()->name << " (LightingLayout) ----\n";
@@ -542,15 +543,15 @@ int main()
 		blasDesc.indexCount     = 198;  // 床6 + 円柱192
 		blasDesc.debugName      = "SceneBLAS";
 		BLASHandle sceneBLAS = engine.createBLAS(blasDesc);
-		if (sceneBLAS.valid())
+		if (sceneBLAS.valid()) {
 			std::cout << "[RT] BLAS created successfully\n";
-		else
+		} else {
 			std::cout << "[RT] BLAS creation failed\n";
+		}
 
 		// TLAS 構築 (インスタンス1個: シーン全体)
 		TLASHandle sceneTLAS;
-		if (sceneBLAS.valid())
-		{
+		if (sceneBLAS.valid()) {
 			GfxTLASInstance inst;
 			inst.blas        = sceneBLAS;
 			inst.instanceID  = 0;
@@ -558,10 +559,11 @@ int main()
 			float identity[12] = { 1,0,0,0, 0,1,0,0, 0,0,1,0 };
 			memcpy(inst.transform, identity, sizeof(identity));
 			sceneTLAS = engine.createTLAS(&inst, 1);
-			if (sceneTLAS.valid())
+			if (sceneTLAS.valid()) {
 				std::cout << "[RT] TLAS created successfully\n";
-			else
+			} else {
 				std::cout << "[RT] TLAS creation failed\n";
+			}
 		}
 
 		// UAV テクスチャ作成 (レイトレ出力バッファ: 1280x720 RGBA)
@@ -572,10 +574,11 @@ int main()
 		uavDesc.mips     = 1;
 		uavDesc.allowUAV = true;
 		TextureHandle rtOutput = engine.createTexture(uavDesc);
-		if (rtOutput.valid())
+		if (rtOutput.valid()) {
 			std::cout << "[RT] UAV texture created successfully\n";
-		else
+		} else {
 			std::cout << "[RT] UAV texture creation failed\n";
+		}
 
 		// Step 5: RT シェーダーのコンパイルと RTPSO 作成
 		static const std::string k_RayGen_src = loadShaderSource("rt_shadow.raygen.hlsl");
@@ -590,8 +593,7 @@ int main()
 		checkHandle(rtShadowCB, "createBuffer(rtShadowCB) failed");
 
 		RTPipelineHandle scenePipe;
-		if (sceneTLAS.valid() && rtOutput.valid())
-		{
+		if (sceneTLAS.valid() && rtOutput.valid()) {
 			GfxRTPipelineDesc rtDesc;
 			rtDesc.raygenSource     = k_RayGen;
 			rtDesc.missSource       = k_Miss;
@@ -600,10 +602,11 @@ int main()
 			rtDesc.maxAttributeSize = sizeof(float) * 2;
 			rtDesc.debugName        = "SceneRTPipeline";
 			scenePipe = engine.createRTPipeline(rtDesc);
-			if (scenePipe.valid())
+			if (scenePipe.valid()) {
 				std::cout << "[RT] RTPipeline created successfully\n";
-			else
+			} else {
 				std::cout << "[RT] RTPipeline creation failed (DXC required)\n";
+			}
 		}
 
 		DrawCmd drawCmd;
@@ -805,8 +808,9 @@ int main()
 			dv.dimension = GfxViewDimension::Texture2DMS;
 			dv.debugName = "GridMSAADepthDSV";
 			t.dsv = engine.createView(dv);
-			if (!t.rtv.valid() || !t.dsv.valid())
+			if (!t.rtv.valid() || !t.dsv.valid()) {
 				throw std::runtime_error("[Error] createView(GridMSAA) failed");
+			}
 			return t;
 		};
 		auto destroyGridTargets = [&](GridTargets& t)
@@ -826,12 +830,12 @@ int main()
 		// ---------------------------------------------------
 		constexpr uint32_t TEX_W = 32, TEX_H = 32;
 		std::vector<uint32_t> texPixels(TEX_W * TEX_H);
-		for (uint32_t y = 0; y < TEX_H; ++y)
-			for (uint32_t x = 0; x < TEX_W; ++x)
-			{
+		for (uint32_t y = 0; y < TEX_H; ++y) {
+			for (uint32_t x = 0; x < TEX_W; ++x) {
 				const bool white = ((x / 4 + y / 4) % 2) == 0;
 				texPixels[y * TEX_W + x] = white ? 0xFFFFFFFF : 0xFF404040;
 			}
+		}
 
 		GfxTextureDesc texDesc;
 		texDesc.width       = TEX_W;
@@ -910,18 +914,18 @@ int main()
 		lightData.projParams[1] = 2.414214f;  // p11 = fh
 		lightData.projParams[2] = 1.001001f;  // p22 = f/(f-n)
 		lightData.projParams[3] = -0.100100f; // p32 = -fn/(f-n)
-		for (int i = 0; i < 4; ++i) lightData._pad0[i] = 0.0f;
+		for (int i = 0; i < 4; ++i) { lightData._pad0[i] = 0.0f; }
 		// 光源 LightVP: 位置(0,2,-1) からの正射影行列
 		// LightVP (column-major, lookAt)
 		const float lightVPArr[16] = { -0.500000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 0.223607f, -0.149071f, 0.000000f, 0.000000f, 0.447214f, 0.074536f, 0.000000f, 0.000000f, 0.000000f, 0.372678f, 1.000000f };
-		for (int i = 0; i < 16; ++i) lightData.lightVP[i] = lightVPArr[i];
+		for (int i = 0; i < 16; ++i) { lightData.lightVP[i] = lightVPArr[i]; }
 		// InvView: カメラ (0,0.5,-3) の逆行列 (列優先)
 		// InvView (column-major): lookAt カメラ (0,0.5,-3) の逆行列
 		// InvView: カメラ (1.5, 2.0, -2.5) の逆行列
 		const float invViewArr[16] = { -0.800000f,0.600000f,0.000000f,0.000000f, 0.424264f,0.565685f,0.707107f,0.000000f, -0.424264f,-0.565685f,0.707107f,0.000000f, 1.500000f,2.000000f,-2.500000f,1.000000f };
-		for (int i = 0; i < 16; ++i) lightData.invView[i] = invViewArr[i];
+		for (int i = 0; i < 16; ++i) { lightData.invView[i] = invViewArr[i]; }
 		// shadowCBData も同じ LightVP 行列を使う
-		for (int i = 0; i < 16; ++i) shadowCBData.lightMVP[i] = lightVPArr[i];
+		for (int i = 0; i < 16; ++i) { shadowCBData.lightMVP[i] = lightVPArr[i]; }
 
 		drawCmd.indexBuffer  = ib;
 		drawCmd.indexCount   = 3;
@@ -1064,16 +1068,18 @@ int main()
 		tsPoolDesc.count     = QUERY_FRAMES * QUERIES_PER_FRAME;
 		tsPoolDesc.debugName = "PassTimestamps";
 		QueryPoolHandle tsPool = engine.createQueryPool(tsPoolDesc);
-		if (!tsPool.valid())
+		if (!tsPool.valid()) {
 			throw std::runtime_error("[Error] createQueryPool(timestamp) failed");
+		}
 
 		GfxQueryPoolDesc occPoolDesc;
 		occPoolDesc.type      = GfxQueryType::Occlusion;
 		occPoolDesc.count     = QUERY_FRAMES;
 		occPoolDesc.debugName = "GBufferOcclusion";
 		QueryPoolHandle occPool = engine.createQueryPool(occPoolDesc);
-		if (!occPool.valid())
+		if (!occPool.valid()) {
 			throw std::runtime_error("[Error] createQueryPool(occlusion) failed");
+		}
 
 		const double tsTicksPerMs = static_cast<double>(engine.getTimestampFrequency()) / 1000.0;
 		float    gpuPassMs[GP_Count] = {};
@@ -1108,27 +1114,25 @@ int main()
 		auto readEnvInt = [](const char* name, int def) {
 			char   buf[32] = {};
 			size_t len     = 0;
-			if (getenv_s(&len, buf, sizeof(buf), name) == 0 && len > 0)
+			if (getenv_s(&len, buf, sizeof(buf), name) == 0 && len > 0) {
 				return std::atoi(buf);
+			}
 			return def;
 		};
 		const int  maxFrames  = readEnvInt("GFX_EXAMPLE_FRAMES", -1);
 		const bool resizeTest = readEnvInt("GFX_EXAMPLE_RESIZE_TEST", 0) != 0;
 
-		for (int frame = 0; maxFrames < 0 || frame < maxFrames; ++frame)
-		{
+		for (int frame = 0; maxFrames < 0 || frame < maxFrames; ++frame) {
 #if defined(_WIN32)
 			// リサイズテスト: 100 フレーム周期でサイズ変更 → 最小化 → 復帰 → 元のサイズ
-			if (resizeTest)
-			{
+			if (resizeTest) {
 				auto setClientSize = [hwnd](int w, int h) {
 					RECT rc = { 0, 0, w, h };
 					AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
 					SetWindowPos(hwnd, nullptr, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
 						SWP_NOMOVE | SWP_NOZORDER);
 				};
-				switch (frame % 100)
-				{
+				switch (frame % 100) {
 				case 20: setClientSize(960, 540);         break;
 				case 40: ShowWindow(hwnd, SW_MINIMIZE);   break;
 				case 60: ShowWindow(hwnd, SW_RESTORE);    break;
@@ -1138,20 +1142,21 @@ int main()
 			}
 #endif
 			// メッセージポンプ: WM_QUIT を受信したらループを抜ける
-			if (!pumpMessages())
+			if (!pumpMessages()) {
 				break;
+			}
 
 			// WM_SIZE でリサイズフラグが立っていたら処理する
 			// GPU がアイドル状態（submitCommandBuffers の wait 後）なので安全に呼べる
-			if (wndCtx.resized)
-			{
+			if (wndCtx.resized) {
 				wndCtx.resized = false;
 				const uint32_t nw = wndCtx.newW;
 				const uint32_t nh = wndCtx.newH;
 
 				// スワップチェーンをリサイズする
-				if (!win->resize(nw, nh))
+				if (!win->resize(nw, nh)) {
 					throw std::runtime_error("[Error] SwapChain resize failed");
+				}
 
 				// フォワード用 DS をリサイズに合わせて再作成する
 				engine.destroyDepthStencil(fwdDS);
@@ -1187,8 +1192,9 @@ int main()
 			// 保存された .hlsl があれば作り直す (失敗しても元のシェーダーで描画を続ける)
 			shaders.poll();
 
-			if (!win->acquireNextBuffer())
+			if (!win->acquireNextBuffer()) {
 				throw std::runtime_error("[Error] acquireNextBuffer failed at frame " + std::to_string(frame));
+			}
 
 			// MVP 行列を更新する (column-major, HLSL mul(M,v) = M×v)
 			{
@@ -1269,13 +1275,15 @@ int main()
 					};
 					// LightVP = lo × lv (col-major 行列積)
 					float lvp[16] = {};
-					for (int r = 0; r < 4; ++r)
-						for (int cc = 0; cc < 4; ++cc)
-							for (int k = 0; k < 4; ++k)
+					for (int r = 0; r < 4; ++r) {
+						for (int cc = 0; cc < 4; ++cc) {
+							for (int k = 0; k < 4; ++k) {
 								lvp[cc*4+r] += lo[k*4+r] * lv[cc*4+k];
+							}
+						}
+					}
 
-					for (int i = 0; i < 16; ++i)
-					{
+					for (int i = 0; i < 16; ++i) {
 						lightData.lightVP[i]        = lvp[i];
 						shadowCBData.lightMVP[i]    = lvp[i];
 					}
@@ -1288,11 +1296,12 @@ int main()
 			// バックバッファ RT を取得する
 			// nativeWindowHandle が nullptr (ヘッドレス) の場合は nullptr になる
 			IRenderTarget* backRT = win->getRenderTarget();
-			if (!backRT)
+			if (!backRT) {
 				throw std::runtime_error(
 					"[Error] getRenderTarget() returned nullptr at frame "
 					+ std::to_string(frame)
 					+ " — nativeWindowHandle が設定されていない可能性があります");
+			}
 
 			// ===============================================
 			//  useDeferred フラグで Forward / Deferred を切り替える
@@ -1302,12 +1311,15 @@ int main()
 			const uint32_t qBase  = qFrame * QUERIES_PER_FRAME;
 			{
 				uint64_t ts[2] = {};
-				for (uint32_t pass = 0; pass < GP_Count; ++pass)
-					if (engine.readQueryResults(tsPool, qBase + pass * 2, 2, ts) && ts[1] >= ts[0])
+				for (uint32_t pass = 0; pass < GP_Count; ++pass) {
+					if (engine.readQueryResults(tsPool, qBase + pass * 2, 2, ts) && ts[1] >= ts[0]) {
 						gpuPassMs[pass] = static_cast<float>(static_cast<double>(ts[1] - ts[0]) / tsTicksPerMs);
+					}
+				}
 				uint64_t samples = 0;
-				if (engine.readQueryResults(occPool, qFrame, 1, &samples))
+				if (engine.readQueryResults(occPool, qFrame, 1, &samples)) {
 					gbufSamples = samples;
+				}
 			}
 			// パスの先頭と末尾: PIX のイベントとタイムスタンプ
 			auto passBegin = [&](ICommandBuffer* c, GpuPass pass)
@@ -1325,8 +1337,7 @@ int main()
 			float shadowRecMs=0, gbufRecMs=0, lightRecMs=0, submitMs=0;
 			const bool useDeferred = true; // false でフォワードに切り替え
 
-			if (!useDeferred)
-			{
+			if (!useDeferred) {
 				// ---- Forward パス ----
 				ICommandBuffer* cb = check(
 					engine.allocCommandBuffer(), "allocCommandBuffer failed");
@@ -1341,9 +1352,7 @@ int main()
 				cb->end();
 				engine.submitCommandBuffers({ cb });
 				cb->release();
-			}
-			else
-			{
+			} else {
 				// ---- Deferred パス ----
 
 				// Pass 0: Shadow Map (光源視点で深度のみ描画)
@@ -1382,11 +1391,9 @@ int main()
 
 				// Pass 4: Raytracing Shadow
 				ICommandBuffer* rtCB = nullptr;
-				if (scenePipe.valid() && sceneTLAS.valid() && rtOutput.valid())
-				{
+				if (scenePipe.valid() && sceneTLAS.valid() && rtOutput.valid()) {
 					// TLAS を毎フレーム更新する（動くオブジェクトへの対応）
-					if (sceneTLAS.valid())
-					{
+					if (sceneTLAS.valid()) {
 						GfxTLASInstance inst;
 						inst.blas       = sceneBLAS;
 						inst.instanceID = 0;
@@ -1442,10 +1449,11 @@ int main()
 				lightCB->bindTexture(gbEmissive->asTexture(), 2);
 				lightCB->bindTexture(gbDS->asTexture(),       3);
 				// RT Shadow テクスチャをバインドする（RT Pass が先に実行されている必要あり）
-				if (rtCB && rtOutput.valid())
+				if (rtCB && rtOutput.valid()) {
 					lightCB->bindTexture(rtOutput, 4);
-				else
+				} else {
 					lightCB->bindTexture(shadowDS->asTexture(), 4);
+				}
 				// Sampler テーブル (ルートパラメータ 1) は v2 の setDescriptorTable で直接設定する
 				const GfxDescriptor lightSamplers[] = { gfxSamplerDesc(linearSampler) };
 				lightCB->setDescriptorTable(1, lightSamplers, 1);
@@ -1523,8 +1531,7 @@ int main()
 
 				// F1: RT Shadow テクスチャをバックバッファに上書き表示（デバッグ）
 				ICommandBuffer* debugCB = nullptr;
-				if (wndCtx.debugRT && rtCB && rtOutput.valid())
-				{
+				if (wndCtx.debugRT && rtCB && rtOutput.valid()) {
 					debugCB = check(engine.allocCommandBuffer(), "allocCommandBuffer(debugCB) failed");
 					debugCB->begin();
 					IRenderTarget* dbgRTs[] = { backRT };
@@ -1537,19 +1544,20 @@ int main()
 				}
 
 				// Shadow / G-Buffer / RT Shadow / Lighting / Grid を submit
-				if (rtCB && debugCB)
+				if (rtCB && debugCB) {
 					engine.submitCommandBuffers({ shadowCB, gbufCB, rtCB, lightCB, gridCB, debugCB });
-				else if (rtCB)
+				} else if (rtCB) {
 					engine.submitCommandBuffers({ shadowCB, gbufCB, rtCB, lightCB, gridCB });
-				else
+				} else {
 					engine.submitCommandBuffers({ shadowCB, gbufCB, lightCB, gridCB });
+				}
 				submitMs = FloatMs(Clock::now() - t_pass).count();
 				shadowCB->release();
 				gbufCB->release();
 				lightCB->release();
 				gridCB->release();
-				if (rtCB)    rtCB->release();
-				if (debugCB) debugCB->release();
+				if (rtCB)    { rtCB->release(); }
+				if (debugCB) { debugCB->release(); }
 						}
 
 			win->present();
@@ -1573,8 +1581,7 @@ int main()
 			csvLog << frame << "," << frameMs << "," << shadowRecMs
 				   << "," << gbufRecMs << "," << lightRecMs << "," << submitMs << "\n";
 
-			if (frame % 60 == 0)
-			{
+			if (frame % 60 == 0) {
 				std::cout
 					<< "[Frame " << frame << "]"
 					<< "  cur=" << frameMs << " ms"
@@ -1587,8 +1594,9 @@ int main()
 
 				// GPU 時間 (QUERY_FRAMES フレーム前の結果)
 				std::cout << "[GPU   " << frame << "]";
-				for (uint32_t pass = 0; pass < GP_Count; ++pass)
+				for (uint32_t pass = 0; pass < GP_Count; ++pass) {
 					std::cout << "  " << k_GpuPassNames[pass] << "=" << gpuPassMs[pass];
+				}
 				std::cout << " ms  gbufSamples=" << gbufSamples << "\n";
 
 				// タイトルバーに FPS とモードを表示する
@@ -1600,8 +1608,7 @@ int main()
 
 			// スパイク検出: 平均の 2 倍以上かかったフレームを個別にログ出力する
 			// avgMs が 0 に近い起動直後は無視する
-			if (avgMs > 1.0f && frameMs > avgMs * 2.0f)
-			{
+			if (avgMs > 1.0f && frameMs > avgMs * 2.0f) {
 				std::cout
 					<< "[SPIKE Frame " << frame << "]"
 					<< "  cur=" << frameMs << " ms"
@@ -1643,11 +1650,11 @@ int main()
 		engine.destroyBuffer(mvpBuf);
 		engine.destroyBuffer(lightCBuf);
 		engine.destroyBuffer(shadowCBuf);
-		if (scenePipe.valid()) engine.destroyRTPipeline(scenePipe);
-		if (rtShadowCB.valid()) engine.destroyBuffer(rtShadowCB);
-		if (rtOutput.valid())  engine.destroyTexture(rtOutput);
-		if (sceneTLAS.valid()) engine.destroyTLAS(sceneTLAS);
-		if (sceneBLAS.valid()) engine.destroyBLAS(sceneBLAS);
+		if (scenePipe.valid()) { engine.destroyRTPipeline(scenePipe); }
+		if (rtShadowCB.valid()) { engine.destroyBuffer(rtShadowCB); }
+		if (rtOutput.valid())  { engine.destroyTexture(rtOutput); }
+		if (sceneTLAS.valid()) { engine.destroyTLAS(sceneTLAS); }
+		if (sceneBLAS.valid()) { engine.destroyBLAS(sceneBLAS); }
 		engine.destroyBuffer(gbVB);
 		engine.destroyBuffer(gbIB);
 		engine.destroyRenderTarget(gbAlbedo);
@@ -1658,9 +1665,7 @@ int main()
 		engine.destroyDepthStencil(shadowDS);
 		engine.destroyWindow(win);
 		engine.shutdown();
-	}
-	catch (const std::exception& e)
-	{
+	} catch (const std::exception& e) {
 		std::cerr << e.what() << "\n";
 		return 1;
 	}

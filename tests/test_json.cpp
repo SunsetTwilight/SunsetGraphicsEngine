@@ -25,8 +25,8 @@ T roundTrip(const T& in, const GfxJsonWriteOptions& wopts = {}, const GfxJsonRea
 	T out{};
 	GfxJsonDiagnostics diag;
 	const bool ok = gfxFromJson(parsed, out, &diag, ropts);
-	for (const auto& e : diag.errors)   MESSAGE("error: ", e);
-	for (const auto& w : diag.warnings) MESSAGE("warning: ", w);
+	for (const auto& e : diag.errors)   { MESSAGE("error: ", e); }
+	for (const auto& w : diag.warnings) { MESSAGE("warning: ", w); }
 	REQUIRE(ok);
 	return out;
 }
@@ -168,8 +168,7 @@ TEST_CASE("JSON: 登録されたすべての型が既定値で往復できる")
 	uint32_t count = 0;
 	const GfxStructInfo* const* list = gfxAllStructInfos(count);
 	REQUIRE(count > 20);
-	for (uint32_t i = 0; i < count; ++i)
-	{
+	for (uint32_t i = 0; i < count; ++i) {
 		const GfxStructInfo* si = list[i];
 		const std::string name = si->name;
 		CAPTURE(name);
@@ -184,8 +183,9 @@ TEST_CASE("JSON: 登録されたすべての型が既定値で往復できる")
 		std::memcpy(buf.data(), si->defaultValue, si->size);
 		GfxJsonDiagnostics diag;
 		CHECK(gfxStructFromJson(si, parsed, buf.data(), &diag));
-		for (const auto& e : diag.errors)
+		for (const auto& e : diag.errors) {
 			MESSAGE(name, ": ", e);
+		}
 		CHECK(diag.errors.empty());
 		CHECK(gfx_json_detail::structEquals(si, buf.data(), si->defaultValue));
 
@@ -283,7 +283,7 @@ TEST_CASE("JSON: float の特殊値と、ハンドルの変換")
 	};
 	GfxJsonReadOptions r;
 	r.readHandle = [](const GfxFieldInfo&, const GfxJson& v, uint64_t& id) {
-		if (!v.isString() || v.asString().rfind("shader_", 0) != 0) return false;
+		if (!v.isString() || v.asString().rfind("shader_", 0) != 0) { return false; }
 		id = std::stoull(v.asString().substr(7));
 		return true;
 	};
@@ -300,9 +300,11 @@ TEST_CASE("スキーマの説明 (エディターのフォーム用)")
 	const GfxJson d = gfxDescribeStruct(gfxStructInfo<GfxRasterizerDesc>());
 	CHECK(d["name"].asString() == "GfxRasterizerDesc");
 	const GfxJson* cull = nullptr;
-	for (const auto& f : d["fields"].items())
-		if (f["name"].asString() == "cullMode")
+	for (const auto& f : d["fields"].items()) {
+		if (f["name"].asString() == "cullMode") {
 			cull = &f;
+		}
+	}
 	REQUIRE(cull != nullptr);
 	CHECK((*cull)["type"].asString() == "enum");
 	CHECK((*cull)["enum"].asString() == "GfxCullMode");

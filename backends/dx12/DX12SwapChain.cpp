@@ -28,22 +28,26 @@ bool DX12SwapChainImpl::create(
 	// FLIP モデルは 2 枚以上が必要
 	m_bufferCount = std::max(2u, std::min(desc->bufferCount, MAX_BUFFERS));
 
-	if (FAILED(dev->device()->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence))))
+	if (FAILED(dev->device()->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence)))) {
 		return false;
+	}
 
 	m_fenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-	if (!m_fenceEvent)
+	if (!m_fenceEvent) {
 		return false;
+	}
 
 	// ヘッドレスモードはここで終了
-	if (!desc->nativeWindowHandle)
+	if (!desc->nativeWindowHandle) {
 		return true;
+	}
 
 	// vsync OFF 時にティアリング (可変リフレッシュレート) を使えるか確認する
 	BOOL allowTearing = FALSE;
 	if (FAILED(dev->factory()->CheckFeatureSupport(
-			DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing))))
+			DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing)))) {
 		allowTearing = FALSE;
+	}
 	m_allowTearing = (allowTearing == TRUE);
 	m_swapFlags    = m_allowTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
 
@@ -64,13 +68,15 @@ bool DX12SwapChainImpl::create(
 	ComPtr<IDXGISwapChain1> sc1;
 
 	if (FAILED(dev->factory()->CreateSwapChainForHwnd(
-			dev->cmdQueue(), hwnd, &sd, &fsd, nullptr, &sc1)))
+			dev->cmdQueue(), hwnd, &sd, &fsd, nullptr, &sc1))) {
 		return false;
+	}
 
 	dev->factory()->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER);
 
-	if (FAILED(sc1.As(&m_swapChain)))
+	if (FAILED(sc1.As(&m_swapChain))) {
 		return false;
+	}
 
 	m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
 
@@ -85,28 +91,33 @@ bool DX12SwapChainImpl::createPresentCmdList()
 
 	if (FAILED(dev->CreateCommandAllocator(
 			D3D12_COMMAND_LIST_TYPE_DIRECT,
-			IID_PPV_ARGS(&m_presentAlloc))))
+			IID_PPV_ARGS(&m_presentAlloc)))) {
 		return false;
+	}
 
 	{
 		ComPtr<ID3D12GraphicsCommandList> cmdList;
 		if (FAILED(dev->CreateCommandList(
 				0, D3D12_COMMAND_LIST_TYPE_DIRECT,
 				m_presentAlloc.Get(), nullptr,
-				IID_PPV_ARGS(&cmdList))))
+				IID_PPV_ARGS(&cmdList)))) {
 			return false;
-		if (FAILED(cmdList->QueryInterface(IID_PPV_ARGS(&m_presentCmdList))))
+		}
+		if (FAILED(cmdList->QueryInterface(IID_PPV_ARGS(&m_presentCmdList)))) {
 			return false;
+		}
 	}
 
 	m_presentCmdList->Close();
 
 	// present コマンドの GPU 完了を追跡するフェンス
-	if (FAILED(dev->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_presentFence))))
+	if (FAILED(dev->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_presentFence)))) {
 		return false;
+	}
 	m_presentEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-	if (!m_presentEvent)
+	if (!m_presentEvent) {
 		return false;
+	}
 
 	return true;
 }
@@ -114,21 +125,23 @@ bool DX12SwapChainImpl::createPresentCmdList()
 // バックバッファごとに RenderTargetImpl を作成する
 bool DX12SwapChainImpl::createBackBufferRTs()
 {
-	if (!m_swapChain)
+	if (!m_swapChain) {
 		return true;
+	}
 
-	for (uint32_t i = 0; i < m_bufferCount; ++i)
-	{
+	for (uint32_t i = 0; i < m_bufferCount; ++i) {
 		ComPtr<ID3D12Resource> buf;
 
-		if (FAILED(m_swapChain->GetBuffer(i, IID_PPV_ARGS(&buf))))
+		if (FAILED(m_swapChain->GetBuffer(i, IID_PPV_ARGS(&buf)))) {
 			return false;
+		}
 
 		m_backBufferRTs[i] = new DX12RenderTargetImpl();
 
 		if (!m_backBufferRTs[i]->createFromBuffer(
-				m_dev, buf.Get(), m_format, m_width, m_height))
+				m_dev, buf.Get(), m_format, m_width, m_height)) {
 			return false;
+		}
 	}
 
 	return true;
@@ -138,10 +151,8 @@ bool DX12SwapChainImpl::createBackBufferRTs()
 // ResizeBuffers の前にバックバッファへの参照をすべて手放す必要があるため遅延解放しない
 void DX12SwapChainImpl::releaseBackBufferRTs()
 {
-	for (uint32_t i = 0; i < m_bufferCount; ++i)
-	{
-		if (m_backBufferRTs[i])
-		{
+	for (uint32_t i = 0; i < m_bufferCount; ++i) {
+		if (m_backBufferRTs[i]) {
 			m_backBufferRTs[i]->destroyImmediate();
 			delete m_backBufferRTs[i];
 			m_backBufferRTs[i] = nullptr;
@@ -153,8 +164,9 @@ void DX12SwapChainImpl::releaseBackBufferRTs()
 bool DX12SwapChainImpl::resize(uint32_t w, uint32_t h)
 {
 	// 最小化中 (0x0) はリサイズしない
-	if (!m_swapChain || w == 0 || h == 0 || (w == m_width && h == m_height))
+	if (!m_swapChain || w == 0 || h == 0 || (w == m_width && h == m_height)) {
 		return true;
+	}
 
 	// SwapChain の fence と DX12Device の描画 fence の両方を待つ
 	waitForGPU();
@@ -170,8 +182,9 @@ bool DX12SwapChainImpl::resize(uint32_t w, uint32_t h)
 		toDXGI(m_format),
 		m_swapFlags);
 
-	if (FAILED(hr))
+	if (FAILED(hr)) {
 		return false;
+	}
 
 	m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
 
@@ -181,14 +194,15 @@ bool DX12SwapChainImpl::resize(uint32_t w, uint32_t h)
 // バックバッファを確定し GPU フェンスを待機する
 bool DX12SwapChainImpl::acquireNextBuffer()
 {
-	if (m_dev)
+	if (m_dev) {
 		m_dev->processDeferredReleases();
+	}
 
-	if (!m_swapChain)
+	if (!m_swapChain) {
 		return true;
+	}
 
-	if (m_fence->GetCompletedValue() < m_fenceValues[m_frameIndex])
-	{
+	if (m_fence->GetCompletedValue() < m_fenceValues[m_frameIndex]) {
 		m_fence->SetEventOnCompletion(m_fenceValues[m_frameIndex], m_fenceEvent);
 		WaitForSingleObjectEx(m_fenceEvent, INFINITE, FALSE);
 	}
@@ -199,8 +213,9 @@ bool DX12SwapChainImpl::acquireNextBuffer()
 // 現フレームのバックバッファ RT を返す
 IRenderTarget* DX12SwapChainImpl::getRenderTarget()
 {
-	if (!m_swapChain || !m_backBufferRTs[m_frameIndex])
+	if (!m_swapChain || !m_backBufferRTs[m_frameIndex]) {
 		return nullptr;
+	}
 
 	// ラッパーはバックバッファ RT impl が所有する。アプリは destroy / delete しないこと。
 	return m_backBufferRTs[m_frameIndex]->iface();
@@ -209,19 +224,18 @@ IRenderTarget* DX12SwapChainImpl::getRenderTarget()
 // バックバッファを PRESENT 状態に遷移させて画面に表示する
 void DX12SwapChainImpl::present()
 {
-	if (!m_swapChain)
+	if (!m_swapChain) {
 		return;
+	}
 
 	auto* rtImpl = m_backBufferRTs[m_frameIndex];
 	ID3D12Resource* res = rtImpl ? rtImpl->resource() : nullptr;
 	const D3D12_RESOURCE_STATES state = res ? m_dev->globalState(res) : D3D12_RESOURCE_STATE_PRESENT;
 
-	if (res && state != D3D12_RESOURCE_STATE_PRESENT)
-	{
+	if (res && state != D3D12_RESOURCE_STATE_PRESENT) {
 		// 前回の present コマンドが GPU で完了するまで待機してから Allocator を Reset する
 		if (m_presentFenceVal > 0 &&
-			m_presentFence->GetCompletedValue() < m_presentFenceVal)
-		{
+			m_presentFence->GetCompletedValue() < m_presentFenceVal) {
 			m_presentFence->SetEventOnCompletion(m_presentFenceVal, m_presentEvent);
 			WaitForSingleObjectEx(m_presentEvent, INFINITE, FALSE);
 		}
@@ -261,8 +275,7 @@ void DX12SwapChainImpl::waitForGPU()
 {
 	const uint64_t signal = ++m_fenceCounter;
 	m_dev->cmdQueue()->Signal(m_fence.Get(), signal);
-	if (m_fence->GetCompletedValue() < signal)
-	{
+	if (m_fence->GetCompletedValue() < signal) {
 		m_fence->SetEventOnCompletion(signal, m_fenceEvent);
 		WaitForSingleObjectEx(m_fenceEvent, INFINITE, FALSE);
 	}
@@ -283,8 +296,7 @@ void DX12SwapChainImpl::moveToNextFrame()
 	// 次フレームのバッファがまだ GPU で使用中なら完了を待つ
 	// (acquireNextBuffer 側でも待つが、ここで先取りして待つことで
 	//  CPU 側の準備時間中に GPU を走らせ続けられる)
-	if (m_fence->GetCompletedValue() < m_fenceValues[m_frameIndex])
-	{
+	if (m_fence->GetCompletedValue() < m_fenceValues[m_frameIndex]) {
 		m_fence->SetEventOnCompletion(m_fenceValues[m_frameIndex], m_fenceEvent);
 		WaitForSingleObjectEx(m_fenceEvent, INFINITE, FALSE);
 	}
@@ -293,10 +305,10 @@ void DX12SwapChainImpl::moveToNextFrame()
 // スワップチェーンを破棄する
 void DX12SwapChainImpl::destroy()
 {
-	if (m_fence)
+	if (m_fence) {
 		waitForGPU();
-	if (m_dev)
-	{
+	}
+	if (m_dev) {
 		m_dev->waitGPUIdle();
 		m_dev->processDeferredReleases();
 	}
@@ -304,14 +316,12 @@ void DX12SwapChainImpl::destroy()
 	m_presentCmdList.Reset();
 	m_presentAlloc.Reset();
 	m_presentFence.Reset();
-	if (m_presentEvent)
-	{
+	if (m_presentEvent) {
 		CloseHandle(m_presentEvent);
 		m_presentEvent = nullptr;
 	}
 
-	if (m_fenceEvent)
-	{
+	if (m_fenceEvent) {
 		CloseHandle(m_fenceEvent);
 		m_fenceEvent = nullptr;
 	}

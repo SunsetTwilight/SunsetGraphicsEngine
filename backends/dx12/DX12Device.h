@@ -304,8 +304,9 @@ public:
 	// BGRA8 以外 (UNKNOWN 含む) はすべて RGBA8 PSO にフォールバックする
 	ID3D12PipelineState* defaultPSOForFormat(DXGI_FORMAT fmt)
 	{
-		if (fmt == DXGI_FORMAT_B8G8R8A8_UNORM && m_defaultPSO_BGRA8)
+		if (fmt == DXGI_FORMAT_B8G8R8A8_UNORM && m_defaultPSO_BGRA8) {
 			return m_defaultPSO_BGRA8.Get();
+		}
 		return m_defaultPSO_RGBA8.Get();  // UNKNOWN / RGBA8 / その他すべて
 	}
 

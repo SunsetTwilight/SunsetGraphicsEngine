@@ -7,8 +7,9 @@
 
 extern "C" GFX_EXPORT void GFX_GetABIInfo(GfxABIInfo* out)
 {
-	if (!out)
+	if (!out) {
 		return;
+	}
 	*out = gfxCurrentABIInfo();
 	out->abiVersion = GFX_ABI_VERSION + 1000u;
 }

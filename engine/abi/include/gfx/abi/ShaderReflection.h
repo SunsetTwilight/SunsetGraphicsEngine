@@ -156,12 +156,12 @@ struct GfxShaderReflection
 	// 名前でバインディングを探す (見つからなければ nullptr)
 	const GfxShaderBinding* findBinding(const char* n) const
 	{
-		for (uint32_t i = 0; i < bindingCount && i < GFX_MAX_SHADER_BINDINGS; ++i)
-		{
+		for (uint32_t i = 0; i < bindingCount && i < GFX_MAX_SHADER_BINDINGS; ++i) {
 			uint32_t k = 0;
-			while (n && n[k] && n[k] == bindings[i].name[k]) ++k;
-			if (n && n[k] == '\0' && bindings[i].name[k] == '\0')
+			while (n && n[k] && n[k] == bindings[i].name[k]) { ++k; }
+			if (n && n[k] == '\0' && bindings[i].name[k] == '\0') {
 				return &bindings[i];
+			}
 		}
 		return nullptr;
 	}

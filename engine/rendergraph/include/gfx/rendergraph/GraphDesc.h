@@ -97,9 +97,9 @@ struct ResourceDesc
 	// サブリソースの数 (D3D12 の番号は mip + slice * mipLevels)
 	uint32_t layers() const
 	{
-		if (kind != ResourceKind::Texture) return 1;
-		if (dimension == TextureDimension::Cube) return 6 * arraySize;
-		if (dimension == TextureDimension::Tex3D) return 1;
+		if (kind != ResourceKind::Texture) { return 1; }
+		if (dimension == TextureDimension::Cube) { return 6 * arraySize; }
+		if (dimension == TextureDimension::Tex3D) { return 1; }
 		return arraySize;
 	}
 	uint32_t mips() const { return kind == ResourceKind::Texture ? mipLevels : 1; }
@@ -114,9 +114,10 @@ inline bool isPrevName(const std::string& name, std::string* base = nullptr)
 {
 	static const char suffix[] = "@prev";
 	const size_t n = sizeof(suffix) - 1;
-	if (name.size() <= n || name.compare(name.size() - n, n, suffix) != 0)
+	if (name.size() <= n || name.compare(name.size() - n, n, suffix) != 0) {
 		return false;
-	if (base) *base = name.substr(0, name.size() - n);
+	}
+	if (base) { *base = name.substr(0, name.size() - n); }
 	return true;
 }
 
@@ -309,23 +310,29 @@ struct GraphDesc
 
 	const ResourceDesc* findResource(const std::string& name) const
 	{
-		for (const auto& r : resources)
-			if (r.name == name)
+		for (const auto& r : resources) {
+			if (r.name == name) {
 				return &r;
+			}
+		}
 		return nullptr;
 	}
 	const PassDesc* findPass(const std::string& name) const
 	{
-		for (const auto& p : passes)
-			if (p.name == name)
+		for (const auto& p : passes) {
+			if (p.name == name) {
 				return &p;
+			}
+		}
 		return nullptr;
 	}
 	const Parameter* findParameter(const std::string& name) const
 	{
-		for (const auto& p : parameters)
-			if (p.name == name)
+		for (const auto& p : parameters) {
+			if (p.name == name) {
 				return &p;
+			}
+		}
 		return nullptr;
 	}
 

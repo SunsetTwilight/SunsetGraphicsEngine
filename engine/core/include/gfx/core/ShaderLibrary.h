@@ -73,15 +73,16 @@ public:
 	ShaderHandle load(const std::filesystem::path& file, ShaderStage stage, const Options& opts = {})
 	{
 		const std::filesystem::path path = resolve(file);
-		if (path.empty())
-		{
+		if (path.empty()) {
 			m_lastError = "シェーダーファイルが見つかりません: " + pathString(file);
 			return {};
 		}
 		const std::string key = makeKey(path, stage, opts);
-		for (const auto& e : m_entries)
-			if (e->key == key)
+		for (const auto& e : m_entries) {
+			if (e->key == key) {
 				return e->handle;
+			}
+		}
 
 		auto entry = std::make_unique<Entry>();
 		entry->key   = key;
@@ -91,15 +92,13 @@ public:
 
 		const Snapshot before = snapshot(*entry);
 		std::string source;
-		if (!readFile(path, source))
-		{
+		if (!readFile(path, source)) {
 			m_lastError = "シェーダーファイルを読めません: " + pathString(path);
 			return {};
 		}
 		CompileArgs args(*entry, source);
 		entry->handle = m_engine.compileShader(args.desc);
-		if (!entry->handle.valid())
-		{
+		if (!entry->handle.valid()) {
 			m_lastError = "シェーダーのコンパイルに失敗しました: " + pathString(path);
 			return {};
 		}
@@ -114,34 +113,35 @@ public:
 	{
 		PollResult result;
 		const auto now = Clock::now();
-		if (now - m_lastPoll < m_minInterval)
+		if (now - m_lastPoll < m_minInterval) {
 			return result;
+		}
 		m_lastPoll = now;
 
-		for (auto& e : m_entries)
-		{
+		for (auto& e : m_entries) {
 			bool changed = false;
-			for (auto& w : e->watches)
-			{
+			for (auto& w : e->watches) {
 				const auto t = writeTime(w.path);
-				if (t != w.seen)
-				{
+				if (t != w.seen) {
 					// 保存の途中かもしれないので、変化が止まるのを待つ
 					w.seen      = t;
 					w.changedAt = now;
 					w.pending   = true;
 				}
-				if (w.pending && now - w.changedAt >= m_debounce)
+				if (w.pending && now - w.changedAt >= m_debounce) {
 					changed = true;
+				}
 			}
-			if (!changed)
+			if (!changed) {
 				continue;
+			}
 
 			result.handles.push_back(e->handle);
-			if (reloadEntry(*e))
+			if (reloadEntry(*e)) {
 				++result.reloaded;
-			else
+			} else {
 				++result.failed;
+			}
 		}
 		return result;
 	}
@@ -149,17 +149,20 @@ public:
 	// ファイルの更新に関係なく作り直す
 	bool reload(ShaderHandle h)
 	{
-		for (auto& e : m_entries)
-			if (e->handle.id == h.id)
+		for (auto& e : m_entries) {
+			if (e->handle.id == h.id) {
 				return reloadEntry(*e);
+			}
+		}
 		return false;
 	}
 
 	// 作ったシェーダーをすべて破棄する
 	void clear()
 	{
-		for (auto& e : m_entries)
+		for (auto& e : m_entries) {
 			m_engine.destroyShader(e->handle);
+		}
 		m_entries.clear();
 	}
 
@@ -170,19 +173,24 @@ public:
 	// シェーダーの元のファイル (見つからなければ空)
 	std::filesystem::path pathOf(ShaderHandle h) const
 	{
-		for (const auto& e : m_entries)
-			if (e->handle.id == h.id)
+		for (const auto& e : m_entries) {
+			if (e->handle.id == h.id) {
 				return e->path;
+			}
+		}
 		return {};
 	}
 	// 監視しているファイル (本体と #include したもの)
 	std::vector<std::filesystem::path> watchedFiles(ShaderHandle h) const
 	{
 		std::vector<std::filesystem::path> out;
-		for (const auto& e : m_entries)
-			if (e->handle.id == h.id)
-				for (const auto& w : e->watches)
+		for (const auto& e : m_entries) {
+			if (e->handle.id == h.id) {
+				for (const auto& w : e->watches) {
 					out.push_back(w.path);
+				}
+			}
+		}
 		return out;
 	}
 	size_t             size()      const { return m_entries.size(); }
@@ -221,11 +229,13 @@ private:
 		CompileArgs(const Entry& e, const std::string& source)
 		{
 			pathUtf8 = pathString(e.path);
-			for (const auto& d : e.opts.defines)
+			for (const auto& d : e.opts.defines) {
 				defines.push_back({ d.first.c_str(), d.second.empty() ? nullptr : d.second.c_str() });
+			}
 			includeStorage = e.opts.includeDirs;
-			for (const auto& dir : includeStorage)
+			for (const auto& dir : includeStorage) {
 				includeDirs.push_back(dir.c_str());
+			}
 
 			desc.stage           = e.stage;
 			desc.source          = source.c_str();
@@ -265,8 +275,9 @@ private:
 	static bool readFile(const std::filesystem::path& p, std::string& out)
 	{
 		std::ifstream in(p, std::ios::binary);
-		if (!in)
+		if (!in) {
 			return false;
+		}
 		out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 		return true;
 	}
@@ -275,24 +286,26 @@ private:
 	{
 		std::string k = pathString(path) + "|" + std::to_string(static_cast<uint32_t>(stage)) + "|" + o.entryPoint + "|" + o.profile
 			+ "|" + std::to_string(static_cast<uint32_t>(o.flags));
-		for (const auto& d : o.defines)     k += "|D" + d.first + "=" + d.second;
-		for (const auto& i : o.includeDirs) k += "|I" + i;
+		for (const auto& d : o.defines)     { k += "|D" + d.first + "=" + d.second; }
+		for (const auto& i : o.includeDirs) { k += "|I" + i; }
 		return k;
 	}
 
 	std::filesystem::path resolve(const std::filesystem::path& file) const
 	{
 		std::error_code ec;
-		if (file.is_absolute())
+		if (file.is_absolute()) {
 			return std::filesystem::exists(file, ec) ? std::filesystem::weakly_canonical(file, ec) : std::filesystem::path();
-		for (const auto& dir : m_searchPaths)
-		{
-			const auto p = dir / file;
-			if (std::filesystem::exists(p, ec))
-				return std::filesystem::weakly_canonical(p, ec);
 		}
-		if (std::filesystem::exists(file, ec))
+		for (const auto& dir : m_searchPaths) {
+			const auto p = dir / file;
+			if (std::filesystem::exists(p, ec)) {
+				return std::filesystem::weakly_canonical(p, ec);
+			}
+		}
+		if (std::filesystem::exists(file, ec)) {
 			return std::filesystem::weakly_canonical(file, ec);
+		}
 		return {};
 	}
 
@@ -307,8 +320,9 @@ private:
 		Snapshot s;
 		s.start = FileTime::clock::now() - std::chrono::milliseconds(20);   // ファイルの時刻は少し遅れて進む
 		s.times.emplace_back(e.path, writeTime(e.path));
-		for (const auto& w : e.watches)
+		for (const auto& w : e.watches) {
 			s.times.emplace_back(w.path, writeTime(w.path));
+		}
 		return s;
 	}
 
@@ -317,20 +331,21 @@ private:
 	void refreshWatches(Entry& e, const Snapshot& before)
 	{
 		std::vector<std::filesystem::path> files { e.path };
-		for (const auto& dep : m_engine.shaderDependencies(e.handle))
+		for (const auto& dep : m_engine.shaderDependencies(e.handle)) {
 			files.push_back(pathFromUtf8(dep));
+		}
 
 		std::vector<Watch> watches;
-		for (const auto& f : files)
-		{
+		for (const auto& f : files) {
 			Watch w;
 			w.path = f;
 			w.seen = writeTime(f);
 			const auto it = std::find_if(before.times.begin(), before.times.end(), [&](const auto& t) { return t.first == f; });
-			if (it != before.times.end())
+			if (it != before.times.end()) {
 				w.seen = it->second;
-			else if (w.seen >= before.start && w.seen <= FileTime::clock::now())
+			} else if (w.seen >= before.start && w.seen <= FileTime::clock::now()) {
 				w.seen = FileTime{};   // 新しく #include したファイルが、コンパイル中に書かれた
+			}
 			watches.push_back(std::move(w));
 		}
 		e.watches = std::move(watches);
@@ -338,23 +353,25 @@ private:
 
 	bool reloadEntry(Entry& e)
 	{
-		for (auto& w : e.watches)
+		for (auto& w : e.watches) {
 			w.pending = false;
+		}
 
 		const Snapshot before = snapshot(e);
 		std::string source;
 		bool ok = readFile(e.path, source);
-		if (ok)
-		{
+		if (ok) {
 			CompileArgs args(e, source);
 			ok = m_engine.updateShader(e.handle, args.desc);
 		}
-		if (ok)
+		if (ok) {
 			refreshWatches(e, before);   // #include が増減していることがある
-		else
+		} else {
 			m_lastError = "シェーダーを作り直せませんでした (元のまま): " + pathString(e.path);
-		if (m_onReload)
+		}
+		if (m_onReload) {
 			m_onReload(e.handle, pathString(e.path), ok);
+		}
 		return ok;
 	}
 

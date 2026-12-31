@@ -20,11 +20,11 @@ DX12PipelineImpl* DX12DeviceImpl::findPipeline(PipelineHandle h) const
 bool DX12DeviceImpl::updateShader(ShaderHandle h, const GfxShaderDesc* desc)
 {
 	auto it = m_shaders.find(h.id);
-	if (it == m_shaders.end() || !desc)
+	if (it == m_shaders.end() || !desc) {
 		return false;
+	}
 
-	if (desc->stage != it->second.stage)
-	{
+	if (desc->stage != it->second.stage) {
 		emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_SHADER_COMPILE,
 			"updateShader: シェーダーのステージは変えられません");
 		return false;
@@ -33,40 +33,36 @@ bool DX12DeviceImpl::updateShader(ShaderHandle h, const GfxShaderDesc* desc)
 	// ---- 新しいバイトコードを作る ----
 	DX12ShadRes next;
 	next.stage = desc->stage;
-	if (desc->source)
-	{
+	if (desc->source) {
 		const char* profile = desc->targetProfile ? desc->targetProfile : dx12DefaultShaderProfile(desc->stage);
 		DX12ShaderOutput out;
 		const bool ok = m_shaderCompiler.compile(*desc, profile, out);
 		reportShaderMessages("updateShader", desc->sourceName, out.messages, !ok);
-		if (!ok)
+		if (!ok) {
 			return false;
+		}
 		next.bytecode     = std::move(out.bytecode);
 		next.dependencies = std::move(out.dependencies);
-		if (out.reflection)
-		{
+		if (out.reflection) {
 			const uint8_t* r = static_cast<const uint8_t*>(out.reflection->GetBufferPointer());
 			next.reflection.assign(r, r + out.reflection->GetBufferSize());
 		}
-	}
-	else if (desc->bytecode && desc->bytecodeSize > 0)
-	{
+	} else if (desc->bytecode && desc->bytecodeSize > 0) {
 		const uint8_t* p = static_cast<const uint8_t*>(desc->bytecode);
 		next.bytecode.assign(p, p + desc->bytecodeSize);
-	}
-	else
+	} else {
 		return false;
+	}
 
 	// ---- 使っているパイプラインを新しいバイトコードで作り直す (全部成功したら入れ替える) ----
 	std::swap(it->second, next);   // next = 古いシェーダー
 	std::vector<std::pair<DX12PipelineImpl*, ComPtr<ID3D12PipelineState>>> rebuilt;
-	for (const auto& [id, impl] : m_pipelines)
-	{
-		if (!impl->usesShader(h.id))
+	for (const auto& [id, impl] : m_pipelines) {
+		if (!impl->usesShader(h.id)) {
 			continue;
+		}
 		ComPtr<ID3D12PipelineState> pso = impl->rebuildPSO();
-		if (!pso)
-		{
+		if (!pso) {
 			std::swap(it->second, next);   // 元に戻す
 			emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_SHADER_COMPILE,
 				(std::string("updateShader: 新しいシェーダーでパイプラインを作れないので、元のシェーダーのままにします (")
@@ -76,19 +72,18 @@ bool DX12DeviceImpl::updateShader(ShaderHandle h, const GfxShaderDesc* desc)
 		rebuilt.emplace_back(impl, std::move(pso));
 	}
 
-	for (auto& [impl, pso] : rebuilt)
+	for (auto& [impl, pso] : rebuilt) {
 		deferRelease(impl->swapPSO(std::move(pso)));
+	}
 
 	// 旧経路 (bindShader) の PSO キャッシュから、このシェーダーを使うものを捨てる
-	for (auto c = m_psoCache.begin(); c != m_psoCache.end();)
-	{
-		if (c->first.vsId == h.id || c->first.psId == h.id)
-		{
+	for (auto c = m_psoCache.begin(); c != m_psoCache.end();) {
+		if (c->first.vsId == h.id || c->first.psId == h.id) {
 			deferRelease(c->second);
 			c = m_psoCache.erase(c);
-		}
-		else
+		} else {
 			++c;
+		}
 	}
 	return true;
 }
@@ -98,8 +93,9 @@ namespace
 	template<typename T>
 	bool writeVersionedOut(const T& src, T* out)
 	{
-		if (!out || out->structSize < 2 * sizeof(uint32_t))
+		if (!out || out->structSize < 2 * sizeof(uint32_t)) {
 			return false;
+		}
 		const uint32_t callerSize = out->structSize;
 		std::memcpy(static_cast<void*>(out), &src, std::min<size_t>(callerSize, sizeof(T)));
 		out->structSize = callerSize;
@@ -110,26 +106,30 @@ namespace
 bool DX12DeviceImpl::updateGraphicsPipeline(PipelineHandle h, const GfxGraphicsPipelineDesc* src)
 {
 	DX12PipelineImpl* impl = findPipeline(h);
-	if (!impl || impl->isCompute())
+	if (!impl || impl->isCompute()) {
 		return false;
+	}
 
 	GfxGraphicsPipelineDesc d;
-	if (!readVersionedDesc(src, d, "updateGraphicsPipeline"))
+	if (!readVersionedDesc(src, d, "updateGraphicsPipeline")) {
 		return false;
+	}
 	auto layoutIt = m_bindingLayouts.find(d.bindingLayout.id);
-	if (layoutIt == m_bindingLayouts.end())
-	{
+	if (layoutIt == m_bindingLayouts.end()) {
 		emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, "updateGraphicsPipeline: bindingLayout が無効です");
 		return false;
 	}
-	for (auto& e : d.inputLayout.elements)
+	for (auto& e : d.inputLayout.elements) {
 		e.semanticName[GFX_MAX_SEMANTIC_NAME - 1] = '\0';
-	if (!d.debugName)
+	}
+	if (!d.debugName) {
 		d.debugName = impl->graphicsDesc().debugName;   // 名前を渡さなければ今の名前のまま
+	}
 
 	ComPtr<ID3D12PipelineState> pso = DX12PipelineImpl::buildGraphicsPSO(this, d, layoutIt->second.rootSig.Get());
-	if (!pso)
+	if (!pso) {
 		return false;
+	}
 	deferRelease(impl->replace(d, layoutIt->second, std::move(pso)));
 	return true;
 }
@@ -137,24 +137,27 @@ bool DX12DeviceImpl::updateGraphicsPipeline(PipelineHandle h, const GfxGraphicsP
 bool DX12DeviceImpl::updateComputePipeline(PipelineHandle h, const GfxComputePipelineDesc* src)
 {
 	DX12PipelineImpl* impl = findPipeline(h);
-	if (!impl || !impl->isCompute())
+	if (!impl || !impl->isCompute()) {
 		return false;
+	}
 
 	GfxComputePipelineDesc d;
-	if (!readVersionedDesc(src, d, "updateComputePipeline"))
+	if (!readVersionedDesc(src, d, "updateComputePipeline")) {
 		return false;
+	}
 	auto layoutIt = m_bindingLayouts.find(d.bindingLayout.id);
-	if (layoutIt == m_bindingLayouts.end())
-	{
+	if (layoutIt == m_bindingLayouts.end()) {
 		emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, "updateComputePipeline: bindingLayout が無効です");
 		return false;
 	}
-	if (!d.debugName)
+	if (!d.debugName) {
 		d.debugName = impl->computeDesc().debugName;
+	}
 
 	ComPtr<ID3D12PipelineState> pso = DX12PipelineImpl::buildComputePSO(this, d, layoutIt->second.rootSig.Get());
-	if (!pso)
+	if (!pso) {
 		return false;
+	}
 	deferRelease(impl->replace(d, layoutIt->second, std::move(pso)));
 	return true;
 }

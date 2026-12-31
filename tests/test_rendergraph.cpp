@@ -46,24 +46,25 @@ GraphDesc load(const char* text)
 	GraphDesc g;
 	GfxJsonDiagnostics diag;
 	const bool ok = graphFromString(text, g, &diag);
-	for (const auto& e : diag.errors) MESSAGE("json error: ", e);
-	for (const auto& w : diag.warnings) MESSAGE("json warning: ", w);
+	for (const auto& e : diag.errors) { MESSAGE("json error: ", e); }
+	for (const auto& w : diag.warnings) { MESSAGE("json warning: ", w); }
 	REQUIRE(ok);
 	return g;
 }
 
 bool hasDiag(const CompiledGraph& c, Diagnostic::Severity sev, const std::string& pathPrefix, const std::string& fragment = {})
 {
-	for (const auto& d : c.diagnostics)
-		if (d.severity == sev && d.path.rfind(pathPrefix, 0) == 0 && (fragment.empty() || d.message.find(fragment) != std::string::npos))
+	for (const auto& d : c.diagnostics) {
+		if (d.severity == sev && d.path.rfind(pathPrefix, 0) == 0 && (fragment.empty() || d.message.find(fragment) != std::string::npos)) {
 			return true;
+		}
+	}
 	return false;
 }
 
 void dump(const CompiledGraph& c)
 {
-	for (const auto& d : c.diagnostics)
-	{
+	for (const auto& d : c.diagnostics) {
 		const std::string line = std::string(d.severity == Diagnostic::Severity::Error ? "error: " : "warning: ") + d.text();
 		MESSAGE(line);
 	}
@@ -72,17 +73,19 @@ void dump(const CompiledGraph& c)
 std::vector<std::string> order(const CompiledGraph& c)
 {
 	std::vector<std::string> out;
-	for (const auto& p : c.passes) out.push_back(p.name);
+	for (const auto& p : c.passes) { out.push_back(p.name); }
 	return out;
 }
 
 const BarrierOp* findBarrier(const CompiledGraph& c, const std::string& pass, const std::string& res)
 {
 	const int32_t pi = c.indexOfPass(pass);
-	if (pi < 0) return nullptr;
-	for (const auto& b : c.passes[static_cast<size_t>(pi)].barriers)
-		if (c.resources[b.resource].name == res)
+	if (pi < 0) { return nullptr; }
+	for (const auto& b : c.passes[static_cast<size_t>(pi)].barriers) {
+		if (c.resources[b.resource].name == res) {
 			return &b;
+		}
+	}
 	return nullptr;
 }
 
@@ -362,7 +365,7 @@ TEST_CASE("レンダーグラフ: 未接続の入力 / 出力 (定義名だけ�
 	CHECK(again == g);
 
 	const CompiledGraph c = compile(g);
-	for (const auto& d : c.diagnostics) MESSAGE(d.text());
+	for (const auto& d : c.diagnostics) { MESSAGE(d.text()); }
 	REQUIRE(c.ok);
 	CHECK(c.warnings().empty());
 	// 未接続の出力のテクスチャ: 名前は定義名、なければ out<番号>。フォーマットは format か既定
@@ -387,7 +390,7 @@ TEST_CASE("レンダーグラフ: 未接続の入力 / 出力 (定義名だけ�
 		b.passes[1].inputs.push_back(ref("", Access::DSVRead));
 		b.passes[1].inputs.back().name = "depth";
 		const CompiledGraph cb = compile(b);
-		for (const auto& d : cb.diagnostics) MESSAGE(d.text());
+		for (const auto& d : cb.diagnostics) { MESSAGE(d.text()); }
 		CHECK(cb.ok);
 		CHECK(hasDiag(cb, Diagnostic::Severity::Warning, "passes[P]", "depth (DSVRead) が未接続"));
 		CHECK(cb.skippedNames(SkippedPass::Reason::Unconnected) == std::vector<std::string>{ "P" });
@@ -440,8 +443,7 @@ TEST_CASE("レンダーグラフ: load = auto は、最初に書くパスだけ�
 	REQUIRE(c.ok);
 	CHECK(c.warnings().empty());
 	REQUIRE(c.passes.size() == 2);   // 無効なパスは数えない
-	for (size_t i = 0; i < 2; ++i)
-	{
+	for (size_t i = 0; i < 2; ++i) {
 		CHECK(c.passes[0].desc.outputs[i].load == LoadOp::Clear);
 		CHECK(c.passes[1].desc.outputs[i].load == LoadOp::Load);
 	}
@@ -581,10 +583,12 @@ std::vector<BarrierOp> barriersOf(const CompiledGraph& c, const std::string& pas
 {
 	std::vector<BarrierOp> out;
 	const int32_t pi = c.indexOfPass(pass);
-	if (pi < 0) return out;
-	for (const auto& b : c.passes[static_cast<size_t>(pi)].barriers)
-		if (c.resources[b.resource].name == res)
+	if (pi < 0) { return out; }
+	for (const auto& b : c.passes[static_cast<size_t>(pi)].barriers) {
+		if (c.resources[b.resource].name == res) {
 			out.push_back(b);
+		}
+	}
 	return out;
 }
 
@@ -595,7 +599,7 @@ void checkRoundTrip(const GraphDesc& g)
 	GraphDesc again;
 	GfxJsonDiagnostics diag;
 	const bool ok = graphFromString(text, again, &diag);
-	for (const auto& e : diag.errors) MESSAGE("json error: ", e);
+	for (const auto& e : diag.errors) { MESSAGE("json error: ", e); }
 	REQUIRE(ok);
 	CHECK(again == g);
 	CHECK(graphToString(again) == text);
@@ -1138,8 +1142,9 @@ TEST_CASE("グラフのアセット: 保存されたら読み直し、読めな�
 	CHECK(graph.lastFailed());
 	CHECK(graph.revision() == 2);
 	bool hasPath = false;
-	for (const auto& m : graph.messages())
+	for (const auto& m : graph.messages()) {
 		hasPath |= m.find("passes[P].inputs[0].res") != std::string::npos;
+	}
 	CHECK(hasPath);
 	graph.clearStatus();
 	CHECK(graph.messages().empty());

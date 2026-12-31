@@ -314,8 +314,9 @@ struct ICommandBuffer {
 	void bindPipeline      (PipelineHandle h)
 	{
 		// PipelineHandle.id には IPipeline* が直接格納されている
-		if (h.valid())
+		if (h.valid()) {
 			vtable->bindPipeline(self, reinterpret_cast<IPipeline*>(h.id));
+		}
 	}
 	void bindTexture       (TextureHandle h, uint32_t s)  { vtable->bindTexture(self, h, s);              }
 	void bindSampler       (SamplerHandle h, uint32_t s)  { vtable->bindSampler(self, h, s);              }

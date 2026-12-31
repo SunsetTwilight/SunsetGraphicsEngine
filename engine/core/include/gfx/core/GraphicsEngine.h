@@ -106,7 +106,7 @@ public:
 	// present: 画面に表示。
 	void present()
 	{
-		if (ISwapChain* sc = swapChain()) sc->present();
+		if (ISwapChain* sc = swapChain()) { sc->present(); }
 	}
 
 	// リサイズ (WM_SIZE 等から呼ぶ)。最小化 (0x0) は無視される
@@ -156,16 +156,14 @@ public:
 	{
 		GfxABIInfo dllInfo = {};
 		gfxCoreGetABIInfo(&dllInfo);
-		if (!(dllInfo == gfxCurrentABIInfo()))
-		{
+		if (!(dllInfo == gfxCurrentABIInfo())) {
 			std::cerr << "[Engine] SunsetGraphicsEngine の DLL とヘッダーの ABI が一致しません (DLL abi="
 					  << dllInfo.abiVersion << ", header abi=" << GFX_ABI_VERSION << ")\n";
 			return false;
 		}
 		GfxDeviceConfig pod = cfg.toPOD();
 		m_debugMessage = cfg.debugMessage;
-		if (m_debugMessage)
-		{
+		if (m_debugMessage) {
 			pod.debugCallback = &GraphicsEngine::debugMessageThunk;
 			pod.debugUser     = this;
 		}
@@ -175,8 +173,9 @@ public:
 	// ウィンドウもすべて破棄する
 	void shutdown()
 	{
-		for (auto* w : m_windows)
+		for (auto* w : m_windows) {
 			delete w;   // 本体側のウィンドウは gfxEngineShutdown がまとめて破棄する
+		}
 		m_windows.clear();
 		gfxEngineShutdown(m_engine);
 	}
@@ -200,8 +199,9 @@ public:
 	{
 		const GfxSwapChainDesc pod = desc.toPOD();
 		GfxWindow* h = gfxEngineCreateWindow(m_engine, &pod, desc.name.c_str());
-		if (!h)
+		if (!h) {
 			return nullptr;
+		}
 		auto* win = new RenderWindow(h, desc.name);
 		m_windows.push_back(win);
 		return win;
@@ -210,8 +210,9 @@ public:
 	void destroyWindow(RenderWindow* win)
 	{
 		auto it = std::find(m_windows.begin(), m_windows.end(), win);
-		if (it == m_windows.end())
+		if (it == m_windows.end()) {
 			return;
+		}
 		gfxEngineDestroyWindow(m_engine, win->m_handle);
 		m_windows.erase(it);
 		delete win;
@@ -228,8 +229,8 @@ public:
 
 	// RT/DS の破棄 (DLL 内部で解放。GPU が使用中なら完了後に遅延解放される)
 	// ※ RenderWindow::getRenderTarget() が返すバックバッファは破棄できない
-	void destroyRenderTarget(IRenderTarget* rt) { if (rt && device()) rt->destroy(); }
-	void destroyDepthStencil(IDepthStencil* ds) { if (ds && device()) ds->destroy(); }
+	void destroyRenderTarget(IRenderTarget* rt) { if (rt && device()) { rt->destroy(); } }
+	void destroyDepthStencil(IDepthStencil* ds) { if (ds && device()) { ds->destroy(); } }
 
 	// -------------------------------------------------------
 	//  コマンドバッファ管理
@@ -263,8 +264,9 @@ public:
 
 	void submitCommandBuffers(std::initializer_list<ICommandBuffer*> cbs)
 	{
-		if (auto* d = device())
+		if (auto* d = device()) {
 			d->submitCommandBuffers(cbs.begin(), static_cast<uint32_t>(cbs.size()));
+		}
 	}
 
 	// -------------------------------------------------------
@@ -287,24 +289,28 @@ public:
 	{
 		std::vector<std::string> result;
 		auto* p = device();
-		if (!p)
+		if (!p) {
 			return result;
+		}
 		const uint32_t size = p->getShaderDependencies(h, nullptr, 0);
-		if (size <= 1)
+		if (size <= 1) {
 			return result;
+		}
 		std::string buf(size, '\0');
-		if (p->getShaderDependencies(h, buf.data(), size) != size)
+		if (p->getShaderDependencies(h, buf.data(), size) != size) {
 			return result;
+		}
 		buf.resize(size - 1);
 		size_t start = 0;
-		while (start <= buf.size())
-		{
+		while (start <= buf.size()) {
 			const size_t end = buf.find('\n', start);
 			const std::string line = buf.substr(start, end == std::string::npos ? std::string::npos : end - start);
-			if (!line.empty())
+			if (!line.empty()) {
 				result.push_back(line);
-			if (end == std::string::npos)
+			}
+			if (end == std::string::npos) {
 				break;
+			}
 			start = end + 1;
 		}
 		return result;
@@ -314,7 +320,7 @@ public:
 	// ABI v2: D3D12 の構造体と同じ粒度の記述子
 	PipelineHandle      createPipeline      (const GfxGraphicsPipelineDesc& d) { auto* p = device(); return p ? p->createPipeline(d)      : PipelineHandle{};      }
 	BindingLayoutHandle createBindingLayout (const GfxBindingLayoutDesc&    d) { auto* p = device(); return p ? p->createBindingLayout(d) : BindingLayoutHandle{}; }
-	void                destroyBindingLayout(BindingLayoutHandle h)            { if (auto* p = device()) p->destroyBindingLayout(h); }
+	void                destroyBindingLayout(BindingLayoutHandle h)            { if (auto* p = device()) { p->destroyBindingLayout(h); } }
 	PipelineHandle      createPipeline      (const GfxComputePipelineDesc&  d) { auto* p = device(); return p ? p->createPipeline(d)      : PipelineHandle{};      }
 
 	// ハンドルはそのままで中身を作り直す。失敗したら何も変えずに false (理由はデバッグメッセージ)
@@ -328,31 +334,31 @@ public:
 	bool getPipelineDesc(PipelineHandle h, GfxComputePipelineDesc& out) const  { auto* p = device(); return p && p->getPipelineDesc(h, out); }
 	// クエリ (タイムスタンプ / オクルージョン)
 	QueryPoolHandle createQueryPool (const GfxQueryPoolDesc& d) { auto* p = device(); return p ? p->createQueryPool(d) : QueryPoolHandle{}; }
-	void            destroyQueryPool(QueryPoolHandle h)         { if (auto* p = device()) p->destroyQueryPool(h); }
+	void            destroyQueryPool(QueryPoolHandle h)         { if (auto* p = device()) { p->destroyQueryPool(h); } }
 	bool            readQueryResults(QueryPoolHandle h, uint32_t first, uint32_t count, uint64_t* out)
 	                { auto* p = device(); return p && p->readQueryResults(h, first, count, out); }
 	uint64_t        getTimestampFrequency() const { auto* p = device(); return p ? p->getTimestampFrequency() : 0; }
 	// テクスチャ / ビュー / サンプラーの v2 記述子 (破棄は destroyTexture / destroyView / destroySampler)
 	TextureHandle createTexture(const GfxTextureResourceDesc& d) { auto* p = device(); return p ? p->createTexture(d) : TextureHandle{}; }
 	ViewHandle    createView   (const GfxViewDesc& d)            { auto* p = device(); return p ? p->createView(d)    : ViewHandle{};    }
-	void          destroyView  (ViewHandle h)                    { if (auto* p = device()) p->destroyView(h); }
+	void          destroyView  (ViewHandle h)                    { if (auto* p = device()) { p->destroyView(h); } }
 	SamplerHandle createSampler(const GfxSamplerStateDesc& d)    { auto* p = device(); return p ? p->createSampler(d) : SamplerHandle{}; }
 
-	void destroyBuffer  (BufferHandle   h) { if (auto* p = device()) p->destroyBuffer(h);   }
-	void destroyTexture (TextureHandle  h) { if (auto* p = device()) p->destroyTexture(h);  }
-	void destroyShader  (ShaderHandle   h) { if (auto* p = device()) p->destroyShader(h);   }
-	void destroySampler (SamplerHandle  h) { if (auto* p = device()) p->destroySampler(h);  }
-	void destroyPipeline(PipelineHandle h) { if (auto* p = device()) p->destroyPipeline(h); }
+	void destroyBuffer  (BufferHandle   h) { if (auto* p = device()) { p->destroyBuffer(h); }   }
+	void destroyTexture (TextureHandle  h) { if (auto* p = device()) { p->destroyTexture(h); }  }
+	void destroyShader  (ShaderHandle   h) { if (auto* p = device()) { p->destroyShader(h); }   }
+	void destroySampler (SamplerHandle  h) { if (auto* p = device()) { p->destroySampler(h); }  }
+	void destroyPipeline(PipelineHandle h) { if (auto* p = device()) { p->destroyPipeline(h); } }
 
 	// Raytracing 加速構造
 	BLASHandle createBLAS (const GfxBLASDesc& d)                          { auto* p = device(); return p ? p->createBLAS(d) : BLASHandle{}; }
-	void       destroyBLAS(BLASHandle h)                                  { if (auto* p = device()) p->destroyBLAS(h); }
+	void       destroyBLAS(BLASHandle h)                                  { if (auto* p = device()) { p->destroyBLAS(h); } }
 	TLASHandle createTLAS (const GfxTLASInstance* inst, uint32_t n)       { auto* p = device(); return p ? p->createTLAS(inst, n) : TLASHandle{}; }
-	void       destroyTLAS(TLASHandle h)                                  { if (auto* p = device()) p->destroyTLAS(h); }
-	void       updateTLAS (TLASHandle h, const GfxTLASInstance* inst, uint32_t n) { if (auto* p = device()) p->updateTLAS(h, inst, n); }
+	void       destroyTLAS(TLASHandle h)                                  { if (auto* p = device()) { p->destroyTLAS(h); } }
+	void       updateTLAS (TLASHandle h, const GfxTLASInstance* inst, uint32_t n) { if (auto* p = device()) { p->updateTLAS(h, inst, n); } }
 
 	RTPipelineHandle createRTPipeline (const GfxRTPipelineDesc& d) { auto* p = device(); return p ? p->createRTPipeline(d) : RTPipelineHandle{}; }
-	void             destroyRTPipeline(RTPipelineHandle h)         { if (auto* p = device()) p->destroyRTPipeline(h); }
+	void             destroyRTPipeline(RTPipelineHandle h)         { if (auto* p = device()) { p->destroyRTPipeline(h); } }
 
 	using BLASDesc       = GfxBLASDesc;
 	using TLASInstance   = GfxTLASInstance;
@@ -377,9 +383,9 @@ public:
 	//  ICommandBuffer を直接呼ぶことを推奨。
 	//  以下は互換性のためのショートカット (DX12 バックエンドでは何もしない)。
 	// -------------------------------------------------------
-	void bindTexture   (TextureHandle h, uint32_t slot) { if (auto* p = device()) p->bindTexture(h, slot); }
-	void draw          (const DrawCmd& cmd)             { if (auto* p = device()) p->draw(cmd);           }
-	void drawFullscreen()                               { if (auto* p = device()) p->drawFullscreen();    }
+	void bindTexture   (TextureHandle h, uint32_t slot) { if (auto* p = device()) { p->bindTexture(h, slot); } }
+	void draw          (const DrawCmd& cmd)             { if (auto* p = device()) { p->draw(cmd); }           }
+	void drawFullscreen()                               { if (auto* p = device()) { p->drawFullscreen(); }    }
 
 	// -------------------------------------------------------
 	//  クエリ
@@ -403,18 +409,18 @@ private:
 	static void preSwapThunk(void* user, GraphicsAPI oldApi, GraphicsAPI newApi)
 	{
 		auto* self = static_cast<GraphicsEngine*>(user);
-		if (self->m_preSwap) self->m_preSwap(oldApi, newApi);
+		if (self->m_preSwap) { self->m_preSwap(oldApi, newApi); }
 	}
 	static void postSwapThunk(void* user, GraphicsAPI oldApi, GraphicsAPI newApi)
 	{
 		auto* self = static_cast<GraphicsEngine*>(user);
-		if (self->m_postSwap) self->m_postSwap(oldApi, newApi);
+		if (self->m_postSwap) { self->m_postSwap(oldApi, newApi); }
 	}
 
 	static void debugMessageThunk(void* user, GfxMessageSeverity severity, int32_t id, const char* text)
 	{
 		auto* self = static_cast<GraphicsEngine*>(user);
-		if (self->m_debugMessage) self->m_debugMessage(severity, id, text);
+		if (self->m_debugMessage) { self->m_debugMessage(severity, id, text); }
 	}
 
 	GfxEngine*                 m_engine = nullptr;

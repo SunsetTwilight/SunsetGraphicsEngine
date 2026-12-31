@@ -61,14 +61,15 @@ struct Mat4
 Mat4 operator*(const Mat4& a, const Mat4& b)
 {
 	Mat4 c;
-	for (int col = 0; col < 4; ++col)
-		for (int row = 0; row < 4; ++row)
-		{
+	for (int col = 0; col < 4; ++col) {
+		for (int row = 0; row < 4; ++row) {
 			float s = 0;
-			for (int k = 0; k < 4; ++k)
+			for (int k = 0; k < 4; ++k) {
 				s += a.m[k * 4 + row] * b.m[col * 4 + k];
+			}
 			c.m[col * 4 + row] = s;
 		}
+	}
 	return c;
 }
 
@@ -133,7 +134,7 @@ Mat4 inverse(const Mat4& a)
 	inv[15] =  m[0] * m[5]  * m[10] - m[0] * m[6]  * m[9]  - m[4] * m[1] * m[10] + m[4] * m[2] * m[9]  + m[8]  * m[1] * m[6]  - m[8]  * m[2] * m[5];
 	float det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
 	det = det != 0.0f ? 1.0f / det : 0.0f;
-	for (float& x : r.m) x *= det;
+	for (float& x : r.m) { x *= det; }
 	return r;
 }
 
@@ -182,8 +183,7 @@ public:
 		addObject(&m_plane, { 0, 0, 0 }, 0, { 12, 1, 12 }, { 0.55f, 0.55f, 0.58f, 1 });
 		const Rgba colors[6] = { { 0.9f, 0.3f, 0.25f, 1 }, { 0.3f, 0.8f, 0.35f, 1 }, { 0.25f, 0.45f, 0.9f, 1 },
 		                             { 0.9f, 0.8f, 0.3f, 1 },  { 0.8f, 0.4f, 0.9f, 1 },  { 0.9f, 0.9f, 0.9f, 1 } };
-		for (int i = 0; i < 6; ++i)
-		{
+		for (int i = 0; i < 6; ++i) {
 			const float a = i * 6.2831853f / 6.0f;
 			addObject(&m_cube, { 3.0f * std::cos(a), 0.6f + 0.3f * (i % 2), 3.0f * std::sin(a) }, a, { 0.6f, 0.6f + 0.3f * (i % 2), 0.6f }, colors[i]);
 		}
@@ -192,7 +192,7 @@ public:
 
 	~Scene() override
 	{
-		for (auto& o : m_objects) m_engine.destroyBuffer(o.cb);
+		for (auto& o : m_objects) { m_engine.destroyBuffer(o.cb); }
 		for (const Mesh* m : { &m_cube, &m_plane }) { m_engine.destroyBuffer(m->vb); m_engine.destroyBuffer(m->ib); }
 		m_engine.destroyBuffer(m_frameCB);
 	}
@@ -216,18 +216,16 @@ public:
 		f.time       = time;
 		f.exposure   = 1.6f;
 		const float lc[3][3] = { { 1.0f, 0.4f, 0.2f }, { 0.2f, 0.6f, 1.0f }, { 0.4f, 1.0f, 0.4f } };
-		for (uint32_t i = 0; i < f.lightCount; ++i)
-		{
+		for (uint32_t i = 0; i < f.lightCount; ++i) {
 			const float a = time * (0.6f + 0.2f * i) + i * 2.1f;
 			PointLightData& l = f.lights[i];
 			l.pos[0] = 2.0f * std::cos(a); l.pos[1] = 1.2f; l.pos[2] = 2.0f * std::sin(a);
 			l.range = 5.0f; l.intensity = 2.5f;
-			for (int k = 0; k < 3; ++k) l.color[k] = lc[i][k];
+			for (int k = 0; k < 3; ++k) { l.color[k] = lc[i][k]; }
 		}
 		m_engine.updateBuffer(m_frameCB, &f, sizeof(f));
 
-		for (size_t i = 0; i < m_objects.size(); ++i)
-		{
+		for (size_t i = 0; i < m_objects.size(); ++i) {
 			Object& o = m_objects[i];
 			const float rot = o.spin + (i == 0 ? 0.0f : time * 0.5f);
 			o.data.world = trs(o.pos, rot, o.scale);
@@ -238,11 +236,11 @@ public:
 	// ---- IDrawListProvider ----
 	void draw(const rg::DrawListQuery& query, const rg::DrawContext& ctx) override
 	{
-		if (query.layer != "Opaque")
+		if (query.layer != "Opaque") {
 			return;
+		}
 		const int32_t objectParam = ctx.paramOf("object");
-		for (const Object& o : m_objects)
-		{
+		for (const Object& o : m_objects) {
 			GfxVertexBufferBinding vb;
 			vb.buffer = o.mesh->vb;
 			ctx.cb->setVertexBuffers(0, 1, &vb);
@@ -250,8 +248,9 @@ public:
 			ib.buffer = o.mesh->ib;
 			ib.format = GfxFormat::R16_Uint;
 			ctx.cb->setIndexBuffer(ib);
-			if (objectParam >= 0)
+			if (objectParam >= 0) {
 				ctx.cb->setRootDescriptor(static_cast<uint32_t>(objectParam), o.cb, 0);
+			}
 			ctx.cb->drawIndexedInstanced(o.mesh->indexCount);
 		}
 	}
@@ -288,19 +287,20 @@ private:
 		std::vector<Vertex>   v;
 		std::vector<uint16_t> idx;
 		const float n[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
-		for (const auto& f : n)
-		{
+		for (const auto& f : n) {
 			// 面の 2 つの接線
 			const Vec3 nn{ f[0], f[1], f[2] };
 			const Vec3 t = std::fabs(nn.y) > 0.5f ? Vec3{ 1, 0, 0 } : Vec3{ 0, 1, 0 };
 			const Vec3 b = cross(nn, t);
 			const uint16_t base = static_cast<uint16_t>(v.size());
 			const float sgn[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
-			for (const auto& s : sgn)
+			for (const auto& s : sgn) {
 				v.push_back({ { 0.5f * (nn.x + s[0] * t.x + s[1] * b.x), 0.5f * (nn.y + s[0] * t.y + s[1] * b.y), 0.5f * (nn.z + s[0] * t.z + s[1] * b.z) },
 				              { nn.x, nn.y, nn.z } });
-			for (int k : { 0, 1, 2, 0, 2, 3 })
+			}
+			for (int k : { 0, 1, 2, 0, 2, 3 }) {
 				idx.push_back(static_cast<uint16_t>(base + k));
+			}
 		}
 		return makeMesh(v, idx);
 	}
@@ -330,14 +330,12 @@ struct WindowState
 LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
 	auto* state = reinterpret_cast<WindowState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-	switch (msg)
-	{
+	switch (msg) {
 	case WM_DESTROY:
 		PostQuitMessage(0);
 		return 0;
 	case WM_SIZE:
-		if (state && wp != SIZE_MINIMIZED && LOWORD(lp) > 0 && HIWORD(lp) > 0)
-		{
+		if (state && wp != SIZE_MINIMIZED && LOWORD(lp) > 0 && HIWORD(lp) > 0) {
 			// フレームの間で処理する (記録の途中でスワップチェーンを作り直さない)
 			state->resized = true;
 			state->width   = LOWORD(lp);
@@ -364,8 +362,7 @@ HWND createWindow(WindowState& state, uint32_t width, uint32_t height)
 	HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"GfxGraphSample (render graph)", WS_OVERLAPPEDWINDOW,
 	                            CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
 	                            nullptr, nullptr, wc.hInstance, nullptr);
-	if (hwnd)
-	{
+	if (hwnd) {
 		SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&state));
 		ShowWindow(hwnd, SW_SHOWDEFAULT);
 	}
@@ -375,10 +372,10 @@ HWND createWindow(WindowState& state, uint32_t width, uint32_t height)
 bool pumpMessages()
 {
 	MSG msg = {};
-	while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
-	{
-		if (msg.message == WM_QUIT)
+	while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+		if (msg.message == WM_QUIT) {
 			return false;
+		}
 		TranslateMessage(&msg);
 		DispatchMessageW(&msg);
 	}
@@ -389,8 +386,9 @@ int readEnvInt(const char* name, int def)
 {
 	char   buf[32] = {};
 	size_t len     = 0;
-	if (getenv_s(&len, buf, sizeof(buf), name) == 0 && len > 0)
+	if (getenv_s(&len, buf, sizeof(buf), name) == 0 && len > 0) {
 		return std::atoi(buf);
+	}
 	return def;
 }
 
@@ -400,8 +398,9 @@ std::filesystem::path assetRoot()
 #ifdef GFX_GRAPH_SAMPLE_ASSET_DIR
 	const std::filesystem::path src = std::filesystem::path(std::u8string(
 		reinterpret_cast<const char8_t*>(GFX_GRAPH_SAMPLE_ASSET_DIR)));
-	if (std::filesystem::exists(src / "graphs"))
+	if (std::filesystem::exists(src / "graphs")) {
 		return src;
+	}
 #endif
 	wchar_t exe[MAX_PATH] = {};
 	GetModuleFileNameW(nullptr, exe, MAX_PATH);
@@ -410,12 +409,14 @@ std::filesystem::path assetRoot()
 
 void printGraph(const rg::GraphAsset& graph)
 {
-	for (const auto& m : graph.messages())
+	for (const auto& m : graph.messages()) {
 		std::cerr << "[Graph] " << m << "\n";
-	if (!graph.valid())
+	}
+	if (!graph.valid()) {
 		return;
+	}
 	std::cout << "[Graph] revision " << graph.revision() << ", passes:";
-	for (const auto& p : graph.compiled().passes) std::cout << " " << p.name;
+	for (const auto& p : graph.compiled().passes) { std::cout << " " << p.name; }
 	std::cout << "\n";
 }
 } // namespace
@@ -423,8 +424,7 @@ void printGraph(const rg::GraphAsset& graph)
 int main()
 {
 	int problems = 0;
-	try
-	{
+	try {
 		DeviceConfig cfg;
 		cfg.appName = "GfxGraphSample";
 #ifdef GFX_VALIDATION
@@ -434,30 +434,32 @@ int main()
 			const char* name = sev == GfxMessageSeverity::Corruption ? "CORRUPTION"
 			                 : sev == GfxMessageSeverity::Error      ? "ERROR"
 			                 : sev == GfxMessageSeverity::Warning    ? "WARNING" : "INFO";
-			if (sev <= GfxMessageSeverity::Warning)
-			{
+			if (sev <= GfxMessageSeverity::Warning) {
 				++problems;
 				std::fprintf(stderr, "[D3D12 %s #%d] %s\n", name, id, text ? text : "");
 			}
 		};
 
 		GraphicsEngine engine;
-		if (!engine.init(cfg))
+		if (!engine.init(cfg)) {
 			throw std::runtime_error("engine.init() failed: " + engine.lastError());
+		}
 		std::cout << "Adapter: " << engine.adapterName() << "\n";
 
 		WindowState wstate;
 		HWND hwnd = createWindow(wstate, 1280, 720);
-		if (!hwnd)
+		if (!hwnd) {
 			throw std::runtime_error("CreateWindowExW failed");
+		}
 		WindowDesc wd;
 		wd.nativeWindowHandle = hwnd;
 		wd.width  = 1280;
 		wd.height = 720;
 		wd.name   = "Main";
 		RenderWindow* win = engine.createWindow(wd);
-		if (!win)
+		if (!win) {
 			throw std::runtime_error("createWindow failed: " + engine.lastError());
+		}
 
 		// ---- アセットとグラフ ----
 		const std::filesystem::path root = assetRoot();
@@ -476,12 +478,14 @@ int main()
 		rg::GraphAsset graph(root / "graphs" / "deferred.json");
 		graph.load(options);
 		printGraph(graph);
-		if (!graph.valid())
+		if (!graph.valid()) {
 			throw std::runtime_error("グラフを読めません");
+		}
 
 		Scene scene(engine);
-		if (!scene.valid())
+		if (!scene.valid()) {
 			throw std::runtime_error("シーンのバッファを作れません");
+		}
 
 		rg::Executor executor(engine, pipelines);
 
@@ -491,17 +495,14 @@ int main()
 		const auto start      = std::chrono::steady_clock::now();
 		size_t     reportedPipelineErrors = 0, reportedExecutorErrors = 0;
 
-		for (int frame = 0; maxFrames < 0 || frame < maxFrames; ++frame)
-		{
-			if (resizeTest)
-			{
+		for (int frame = 0; maxFrames < 0 || frame < maxFrames; ++frame) {
+			if (resizeTest) {
 				auto setClientSize = [hwnd](int w, int h) {
 					RECT rc = { 0, 0, w, h };
 					AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
 					SetWindowPos(hwnd, nullptr, 0, 0, rc.right - rc.left, rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER);
 				};
-				switch (frame % 100)
-				{
+				switch (frame % 100) {
 				case 20: setClientSize(960, 540);       break;
 				case 40: ShowWindow(hwnd, SW_MINIMIZE); break;
 				case 60: ShowWindow(hwnd, SW_RESTORE);  break;
@@ -509,40 +510,48 @@ int main()
 				default: break;
 				}
 			}
-			if (!pumpMessages())
+			if (!pumpMessages()) {
 				break;
-			if (wstate.resized)
-			{
+			}
+			if (wstate.resized) {
 				wstate.resized = false;
-				if (!win->resize(wstate.width, wstate.height))
+				if (!win->resize(wstate.width, wstate.height)) {
 					throw std::runtime_error("SwapChain resize failed");
+				}
 				std::cout << "[Engine] Resized to " << wstate.width << "x" << wstate.height << "\n";
 			}
 
 			// 保存されたアセットを反映する (.hlsl → パイプライン → グラフ)
 			shaders.poll();
 			const rg::PipelineLibrary::PollResult pr = pipelines.poll();
-			for (const auto& p : pr.reloaded) std::cout << "[HotReload] reloaded: " << p << "\n";
-			for (const auto& p : pr.failed)   std::cout << "[HotReload] failed (keeping the previous pipeline): " << p << "\n";
+			for (const auto& p : pr.reloaded) { std::cout << "[HotReload] reloaded: " << p << "\n"; }
+			for (const auto& p : pr.failed)   {
+				std::cout << "[HotReload] failed (keeping the previous pipeline): " << p << "\n";
+			}
 			const std::string graphName = graph.file().filename().string();
 			const bool graphReloaded = graph.poll(options);
 			const bool graphFailed   = graph.lastFailed();
 			// パイプラインのレイアウトが変わると bind の検証の結果も変わるので、コンパイルし直す
 			const bool recompiled = !graphReloaded && !graphFailed && !pr.reloaded.empty() && graph.recompile(options);
-			if (graphReloaded || graphFailed || recompiled || graph.lastFailed())
-			{
+			if (graphReloaded || graphFailed || recompiled || graph.lastFailed()) {
 				printGraph(graph);
-				if (graphReloaded)    std::cout << "[HotReload] reloaded: " << graphName << "\n";
-				else if (recompiled)  std::cout << "[HotReload] recompiled: " << graphName << "\n";
-				else                  std::cout << "[HotReload] failed (keeping the previous graph): " << graphName << "\n";
+				if (graphReloaded)    {
+					std::cout << "[HotReload] reloaded: " << graphName << "\n";
+				} else if (recompiled)  {
+					std::cout << "[HotReload] recompiled: " << graphName << "\n";
+				} else                  {
+					std::cout << "[HotReload] failed (keeping the previous graph): " << graphName << "\n";
+				}
 				graph.clearStatus();
 			}
 
-			if (!win->acquireNextBuffer())
+			if (!win->acquireNextBuffer()) {
 				throw std::runtime_error("acquireNextBuffer failed");
+			}
 			IRenderTarget* back = win->getRenderTarget();
-			if (!back)
+			if (!back) {
 				throw std::runtime_error("getRenderTarget failed");
+			}
 
 			const float time = std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
 			scene.update(time, back->getWidth(), back->getHeight());
@@ -561,16 +570,18 @@ int main()
 			cb->release();
 			win->present();
 
-			for (; reportedPipelineErrors < pipelines.errors().size(); ++reportedPipelineErrors)
+			for (; reportedPipelineErrors < pipelines.errors().size(); ++reportedPipelineErrors) {
 				std::cerr << "[Pipeline] " << pipelines.errors()[reportedPipelineErrors] << "\n";
-			for (; reportedExecutorErrors < executor.errors().size(); ++reportedExecutorErrors)
+			}
+			for (; reportedExecutorErrors < executor.errors().size(); ++reportedExecutorErrors) {
 				std::cerr << "[Executor] " << executor.errors()[reportedExecutorErrors] << "\n";
+			}
 
-			if (frame % 120 == 119 && !executor.timings().empty())
-			{
+			if (frame % 120 == 119 && !executor.timings().empty()) {
 				std::printf("[GPU] total %.3f ms |", executor.totalGpuMs());
-				for (const auto& t : executor.timings())
+				for (const auto& t : executor.timings()) {
 					std::printf(" %s %.3f ms", t.name.c_str(), t.gpuMs);
+				}
 				std::printf(" | pooled textures %zu\n", executor.pooledTextures());
 			}
 		}
@@ -579,9 +590,7 @@ int main()
 		std::cout << "[Exit] D3D12 / graph problems: " << problems << "\n";
 		// executor / pipelines / scene / shaders は engine より先に破棄される (宣言の逆順)
 		executor.clear();
-	}
-	catch (const std::exception& e)
-	{
+	} catch (const std::exception& e) {
 		std::cerr << "[Error] " << e.what() << "\n";
 		return 1;
 	}

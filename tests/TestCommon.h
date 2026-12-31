@@ -35,33 +35,39 @@ struct MessageLog
 	std::vector<std::string> problems(std::initializer_list<int32_t> ignoreIds = {}) const
 	{
 		std::vector<std::string> out;
-		for (const auto& e : entries)
-		{
-			if (e.severity > GfxMessageSeverity::Warning)
+		for (const auto& e : entries) {
+			if (e.severity > GfxMessageSeverity::Warning) {
 				continue;
+			}
 			bool ignored = false;
-			for (int32_t id : ignoreIds)
+			for (int32_t id : ignoreIds) {
 				ignored |= (e.id == id);
-			if (!ignored)
+			}
+			if (!ignored) {
 				out.push_back("#" + std::to_string(e.id) + " " + e.text);
+			}
 		}
 		return out;
 	}
 	std::vector<std::string> infos() const
 	{
 		std::vector<std::string> out;
-		for (const auto& e : entries)
-			if (e.severity > GfxMessageSeverity::Warning)
+		for (const auto& e : entries) {
+			if (e.severity > GfxMessageSeverity::Warning) {
 				out.push_back("#" + std::to_string(e.id) + " " + e.text);
+			}
+		}
 		return out;
 	}
 	// 指定した id のメッセージ
 	std::vector<std::string> withId(int32_t id) const
 	{
 		std::vector<std::string> out;
-		for (const auto& e : entries)
-			if (e.id == id)
+		for (const auto& e : entries) {
+			if (e.id == id) {
 				out.push_back(e.text);
+			}
+		}
 		return out;
 	}
 };

@@ -336,12 +336,14 @@ struct GfxInputLayoutDesc
 		GfxInputClassification slotClass    = GfxInputClassification::PerVertex,
 		uint32_t               stepRate     = 0)
 	{
-		if (elementCount >= GFX_MAX_INPUT_ELEMENTS)
+		if (elementCount >= GFX_MAX_INPUT_ELEMENTS) {
 			return *this;
+		}
 		GfxInputElementDesc& e = elements[elementCount++];
 		uint32_t i = 0;
-		for (; semantic && semantic[i] && i + 1 < GFX_MAX_SEMANTIC_NAME; ++i)
+		for (; semantic && semantic[i] && i + 1 < GFX_MAX_SEMANTIC_NAME; ++i) {
 			e.semanticName[i] = semantic[i];
+		}
 		e.semanticName[i]       = '\0';
 		e.semanticIndex         = semanticIndex;
 		e.format                = format;
@@ -465,8 +467,7 @@ struct GfxBindingLayoutDesc
 	// ヘルパー: ディスクリプタテーブルを追加する。続く addRange() はこのテーブルに入る。
 	GfxBindingLayoutDesc& beginTable(GfxShaderVisibility visibility)
 	{
-		if (numParameters < GFX_MAX_ROOT_PARAMETERS)
-		{
+		if (numParameters < GFX_MAX_ROOT_PARAMETERS) {
 			GfxRootParameter& p = parameters[numParameters++];
 			p                   = {};
 			p.parameterType     = GfxRootParameterType::DescriptorTable;
@@ -486,12 +487,14 @@ struct GfxBindingLayoutDesc
 		GfxDescriptorRangeFlags rangeFlags = GfxDescriptorRangeFlags::None,
 		uint32_t                offset = GFX_DESCRIPTOR_RANGE_OFFSET_APPEND)
 	{
-		if (numParameters == 0 || numRanges >= GFX_MAX_DESCRIPTOR_RANGES)
+		if (numParameters == 0 || numRanges >= GFX_MAX_DESCRIPTOR_RANGES) {
 			return *this;
+		}
 		GfxRootParameter& p = parameters[numParameters - 1];
 		if (p.parameterType != GfxRootParameterType::DescriptorTable
-		 || p.firstRange + p.numRanges != numRanges)
+		 || p.firstRange + p.numRanges != numRanges) {
 			return *this;
+		}
 		GfxDescriptorRange& r = ranges[numRanges++];
 		r.rangeType                         = type;
 		r.numDescriptors                    = count;
@@ -510,8 +513,7 @@ struct GfxBindingLayoutDesc
 		uint32_t            space      = 0,
 		GfxShaderVisibility visibility = GfxShaderVisibility::All)
 	{
-		if (numParameters < GFX_MAX_ROOT_PARAMETERS)
-		{
+		if (numParameters < GFX_MAX_ROOT_PARAMETERS) {
 			GfxRootParameter& p = parameters[numParameters++];
 			p                   = {};
 			p.parameterType     = GfxRootParameterType::Constants32Bit;
@@ -531,8 +533,7 @@ struct GfxBindingLayoutDesc
 		GfxShaderVisibility    visibility = GfxShaderVisibility::All,
 		GfxRootDescriptorFlags descFlags  = GfxRootDescriptorFlags::None)
 	{
-		if (numParameters < GFX_MAX_ROOT_PARAMETERS)
-		{
+		if (numParameters < GFX_MAX_ROOT_PARAMETERS) {
 			GfxRootParameter& p = parameters[numParameters++];
 			p                   = {};
 			p.parameterType     = type;
@@ -547,8 +548,9 @@ struct GfxBindingLayoutDesc
 	// ヘルパー: 静的サンプラーを追加する
 	GfxBindingLayoutDesc& addStaticSampler(const GfxStaticSamplerDesc& s)
 	{
-		if (numStaticSamplers < GFX_MAX_STATIC_SAMPLERS)
+		if (numStaticSamplers < GFX_MAX_STATIC_SAMPLERS) {
 			staticSamplers[numStaticSamplers++] = s;
+		}
 		return *this;
 	}
 };

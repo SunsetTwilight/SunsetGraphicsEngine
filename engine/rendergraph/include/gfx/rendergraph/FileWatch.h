@@ -35,14 +35,12 @@ public:
 	bool changed(Clock::time_point now, std::chrono::milliseconds debounce)
 	{
 		const FileTime t = writeTime(m_path);
-		if (t != m_seen)
-		{
+		if (t != m_seen) {
 			m_seen      = t;
 			m_changedAt = now;
 			m_pending   = true;
 		}
-		if (m_pending && now - m_changedAt >= debounce)
-		{
+		if (m_pending && now - m_changedAt >= debounce) {
 			m_pending = false;
 			return true;
 		}

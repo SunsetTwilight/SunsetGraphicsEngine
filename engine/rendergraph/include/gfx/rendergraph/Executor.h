@@ -60,9 +60,11 @@ struct DrawContext
 	// 定数の出どころ (source) をつなぐルートパラメーターの番号。なければ -1
 	int32_t paramOf(const std::string& source) const
 	{
-		for (const auto& c : pass->desc.constants)
-			if (c.source == source)
+		for (const auto& c : pass->desc.constants) {
+			if (c.source == source) {
 				return c.bind.param;
+			}
+		}
 		return -1;
 	}
 };

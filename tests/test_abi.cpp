@@ -37,9 +37,11 @@ TEST_CASE("スキーマ: グラフィックスパイプラインの記述子の�
 
 	// X マクロから生成した表に、構造体のメンバーと同じオフセットで載っていること
 	const GfxFieldInfo* found = nullptr;
-	for (uint32_t i = 0; i < si->fieldCount; ++i)
-		if (std::strcmp(si->fields[i].name, "numRenderTargets") == 0)
+	for (uint32_t i = 0; i < si->fieldCount; ++i) {
+		if (std::strcmp(si->fields[i].name, "numRenderTargets") == 0) {
 			found = &si->fields[i];
+		}
+	}
 	REQUIRE(found != nullptr);
 	CHECK(found->offset == offsetof(GfxGraphicsPipelineDesc, numRenderTargets));
 }

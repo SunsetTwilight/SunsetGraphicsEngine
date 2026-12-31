@@ -34,8 +34,9 @@ public:
 			? D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE
 			: D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
 
-		if (FAILED(dev->CreateDescriptorHeap(&d, IID_PPV_ARGS(&m_heap))))
+		if (FAILED(dev->CreateDescriptorHeap(&d, IID_PPV_ARGS(&m_heap)))) {
 			return false;
+		}
 
 		m_descSize = dev->GetDescriptorHandleIncrementSize(type);
 		return true;
@@ -46,17 +47,12 @@ public:
 	// 容量を使い切った場合は outSlot = UINT32_MAX、ハンドルは {0} を返す
 	D3D12_CPU_DESCRIPTOR_HANDLE alloc(uint32_t& outSlot)
 	{
-		if (!m_freeList.empty())
-		{
+		if (!m_freeList.empty()) {
 			outSlot = m_freeList.back();
 			m_freeList.pop_back();
-		}
-		else if (m_nextSlot < m_capacity)
-		{
+		} else if (m_nextSlot < m_capacity) {
 			outSlot = m_nextSlot++;
-		}
-		else
-		{
+		} else {
 			outSlot = UINT32_MAX;
 			fprintf(stderr, "[GfxEngine] DescriptorHeap exhausted (type=%d capacity=%u)\n",
 				static_cast<int>(m_type), m_capacity);
@@ -70,8 +66,9 @@ public:
 	// GPU が参照中の可能性があるスロットは DX12DeviceImpl::deferRelease 経由で返却すること
 	void free(uint32_t slot)
 	{
-		if (slot < m_capacity)
+		if (slot < m_capacity) {
 			m_freeList.push_back(slot);
+		}
 	}
 
 	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle(uint32_t slot) const
@@ -131,14 +128,16 @@ public:
 	// count 個の連続スロットを確保する。空きがなければ false
 	bool tryAlloc(uint32_t count, uint32_t& outSlot, uint64_t& outPos)
 	{
-		if (count == 0 || count > m_cap)
+		if (count == 0 || count > m_cap) {
 			return false;
+		}
 
 		const uint32_t off   = static_cast<uint32_t>(m_head % m_cap);
 		// 末尾で連続領域が取れない場合は先頭まで読み飛ばす
 		const uint64_t start = (off + count > m_cap) ? m_head + (m_cap - off) : m_head;
-		if (start + count - m_tail > m_cap)
+		if (start + count - m_tail > m_cap) {
 			return false;
+		}
 
 		m_head  = start + count;
 		outPos  = start;
@@ -149,8 +148,7 @@ public:
 	// GPU が completed まで完了していれば、そこまでの領域を解放する
 	void retire(uint64_t completedFence)
 	{
-		while (!m_retire.empty() && m_retire.front().fence <= completedFence)
-		{
+		while (!m_retire.empty() && m_retire.front().fence <= completedFence) {
 			m_tail = std::max(m_tail, m_retire.front().end);
 			m_retire.pop_front();
 		}
@@ -159,8 +157,9 @@ public:
 	// submit 時に呼ぶ: fence 完了後に safeEnd までの領域を解放してよい
 	void onSubmit(uint64_t fence, uint64_t safeEnd)
 	{
-		if (!m_retire.empty() && m_retire.back().end > safeEnd)
+		if (!m_retire.empty() && m_retire.back().end > safeEnd) {
 			safeEnd = m_retire.back().end;   // 単調性を保つ
+		}
 		m_retire.push_back({ fence, safeEnd });
 	}
 

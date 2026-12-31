@@ -19,9 +19,11 @@ namespace
 {
 const GfxShaderVariable* findVariable(const GfxShaderReflection& r, const char* name)
 {
-	for (uint32_t i = 0; i < r.variableCount; ++i)
-		if (std::strcmp(r.variables[i].name, name) == 0)
+	for (uint32_t i = 0; i < r.variableCount; ++i) {
+		if (std::strcmp(r.variables[i].name, name) == 0) {
 			return &r.variables[i];
+		}
+	}
 	return nullptr;
 }
 

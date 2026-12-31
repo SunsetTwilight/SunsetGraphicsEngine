@@ -95,18 +95,15 @@ static DX12BindingSlots computeBindingSlots(const GfxBindingLayoutDesc& d)
 {
 	DX12BindingSlots out;
 	out.numParameters = d.numParameters;
-	for (uint32_t i = 0; i < d.numParameters; ++i)
-	{
+	for (uint32_t i = 0; i < d.numParameters; ++i) {
 		const GfxRootParameter& p = d.parameters[i];
 		out.paramTypes[i] = p.parameterType;
-		if (p.parameterType == GfxRootParameterType::DescriptorTable)
-		{
+		if (p.parameterType == GfxRootParameterType::DescriptorTable) {
 			bool     allSRV     = p.numRanges > 0;
 			bool     allSampler = p.numRanges > 0;
 			uint32_t cursor     = 0;
 			uint32_t total      = 0;
-			for (uint32_t r = p.firstRange; r < p.firstRange + p.numRanges; ++r)
-			{
+			for (uint32_t r = p.firstRange; r < p.firstRange + p.numRanges; ++r) {
 				const GfxDescriptorRange& range = d.ranges[r];
 				allSRV     = allSRV     && range.rangeType == GfxDescriptorRangeType::SRV;
 				allSampler = allSampler && range.rangeType == GfxDescriptorRangeType::Sampler;
@@ -117,21 +114,16 @@ static DX12BindingSlots computeBindingSlots(const GfxBindingLayoutDesc& d)
 				cursor = (range.numDescriptors == GFX_UNBOUNDED_DESCRIPTOR_COUNT) ? first : first + range.numDescriptors;
 				total  = std::max(total, cursor);
 			}
-			if (allSRV && out.srvTableSlot == UINT32_MAX)
-			{
+			if (allSRV && out.srvTableSlot == UINT32_MAX) {
 				out.srvTableSlot  = i;
 				out.srvTableCount = total;
-			}
-			else if (allSampler && out.samplerTableSlot == UINT32_MAX)
-			{
+			} else if (allSampler && out.samplerTableSlot == UINT32_MAX) {
 				out.samplerTableSlot  = i;
 				out.samplerTableCount = total;
 			}
-		}
-		else if (p.parameterType == GfxRootParameterType::CBV
+		} else if (p.parameterType == GfxRootParameterType::CBV
 			  && p.registerSpace == 0
-			  && out.cbvCount < DX12BindingSlots::MAX_CBV)
-		{
+			  && out.cbvCount < DX12BindingSlots::MAX_CBV) {
 			out.cbvBindRegisters[out.cbvCount] = p.shaderRegister;
 			out.cbvRootSlots    [out.cbvCount] = i;
 			++out.cbvCount;
@@ -144,12 +136,12 @@ static DX12BindingSlots computeBindingSlots(const GfxBindingLayoutDesc& d)
 BindingLayoutHandle DX12DeviceImpl::createBindingLayout(const GfxBindingLayoutDesc* src)
 {
 	GfxBindingLayoutDesc d;
-	if (!readVersionedDesc(src, d, "createBindingLayout"))
+	if (!readVersionedDesc(src, d, "createBindingLayout")) {
 		return {};
+	}
 
 	if (d.numParameters > GFX_MAX_ROOT_PARAMETERS || d.numRanges > GFX_MAX_DESCRIPTOR_RANGES
-	 || d.numStaticSamplers > GFX_MAX_STATIC_SAMPLERS)
-	{
+	 || d.numStaticSamplers > GFX_MAX_STATIC_SAMPLERS) {
 		fprintf(stderr, "[GfxEngine] createBindingLayout: パラメータ / レンジ / 静的サンプラーの数が上限を超えています\n");
 		return {};
 	}
@@ -158,8 +150,7 @@ BindingLayoutHandle DX12DeviceImpl::createBindingLayout(const GfxBindingLayoutDe
 	D3D12_ROOT_PARAMETER1      params  [GFX_MAX_ROOT_PARAMETERS]   = {};
 	D3D12_STATIC_SAMPLER_DESC  samplers[GFX_MAX_STATIC_SAMPLERS]   = {};
 
-	for (uint32_t i = 0; i < d.numRanges; ++i)
-	{
+	for (uint32_t i = 0; i < d.numRanges; ++i) {
 		const GfxDescriptorRange& r = d.ranges[i];
 		ranges[i].RangeType                         = static_cast<D3D12_DESCRIPTOR_RANGE_TYPE>(r.rangeType);
 		ranges[i].NumDescriptors                    = r.numDescriptors;
@@ -169,17 +160,14 @@ BindingLayoutHandle DX12DeviceImpl::createBindingLayout(const GfxBindingLayoutDe
 		ranges[i].OffsetInDescriptorsFromTableStart = r.offsetInDescriptorsFromTableStart;
 	}
 
-	for (uint32_t i = 0; i < d.numParameters; ++i)
-	{
+	for (uint32_t i = 0; i < d.numParameters; ++i) {
 		const GfxRootParameter& p = d.parameters[i];
 		D3D12_ROOT_PARAMETER1&  o = params[i];
 		o.ParameterType    = static_cast<D3D12_ROOT_PARAMETER_TYPE>(p.parameterType);
 		o.ShaderVisibility = static_cast<D3D12_SHADER_VISIBILITY>(p.shaderVisibility);
-		switch (p.parameterType)
-		{
+		switch (p.parameterType) {
 		case GfxRootParameterType::DescriptorTable:
-			if (p.numRanges == 0 || p.firstRange + p.numRanges > d.numRanges)
-			{
+			if (p.numRanges == 0 || p.firstRange + p.numRanges > d.numRanges) {
 				fprintf(stderr, "[GfxEngine] createBindingLayout: parameters[%u] のレンジ [%u, %u) が ranges (%u 個) の範囲外です\n",
 					i, p.firstRange, p.firstRange + p.numRanges, d.numRanges);
 				return {};
@@ -206,8 +194,7 @@ BindingLayoutHandle DX12DeviceImpl::createBindingLayout(const GfxBindingLayoutDe
 		}
 	}
 
-	for (uint32_t i = 0; i < d.numStaticSamplers; ++i)
-	{
+	for (uint32_t i = 0; i < d.numStaticSamplers; ++i) {
 		const GfxStaticSamplerDesc& s = d.staticSamplers[i];
 		D3D12_STATIC_SAMPLER_DESC&  o = samplers[i];
 		o.Filter           = static_cast<D3D12_FILTER>(s.filter);
@@ -234,8 +221,7 @@ BindingLayoutHandle DX12DeviceImpl::createBindingLayout(const GfxBindingLayoutDe
 	rsD.Desc_1_1.Flags             = static_cast<D3D12_ROOT_SIGNATURE_FLAGS>(d.flags);
 
 	ComPtr<ID3DBlob> sigBlob, errBlob;
-	if (FAILED(D3D12SerializeVersionedRootSignature(&rsD, &sigBlob, &errBlob)))
-	{
+	if (FAILED(D3D12SerializeVersionedRootSignature(&rsD, &sigBlob, &errBlob))) {
 		fprintf(stderr, "[GfxEngine] createBindingLayout: シリアライズに失敗しました: %s\n",
 			errBlob ? static_cast<const char*>(errBlob->GetBufferPointer()) : "(no message)");
 		return {};
@@ -243,8 +229,7 @@ BindingLayoutHandle DX12DeviceImpl::createBindingLayout(const GfxBindingLayoutDe
 
 	DX12BindingLayoutRes res;
 	if (FAILED(m_device->CreateRootSignature(
-			0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(), IID_PPV_ARGS(&res.rootSig))))
-	{
+			0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(), IID_PPV_ARGS(&res.rootSig)))) {
 		fprintf(stderr, "[GfxEngine] createBindingLayout: CreateRootSignature に失敗しました\n");
 		return {};
 	}
@@ -261,8 +246,9 @@ BindingLayoutHandle DX12DeviceImpl::createBindingLayout(const GfxBindingLayoutDe
 void DX12DeviceImpl::destroyBindingLayout(BindingLayoutHandle h)
 {
 	auto it = m_bindingLayouts.find(h.id);
-	if (it == m_bindingLayouts.end())
+	if (it == m_bindingLayouts.end()) {
 		return;
+	}
 	deferRelease(std::move(it->second.rootSig));
 	m_bindingLayouts.erase(it);
 }
@@ -300,8 +286,9 @@ namespace
 
 void DX12PipelineImpl::keepDebugName(const char*& name)
 {
-	if (name)
+	if (name) {
 		m_debugName = name;
+	}
 	name = m_debugName.empty() ? nullptr : m_debugName.c_str();
 }
 
@@ -312,8 +299,9 @@ bool DX12PipelineImpl::create(
 {
 	m_dev = dev;
 	ComPtr<ID3D12PipelineState> pso = buildGraphicsPSO(dev, desc, layout.rootSig.Get());
-	if (!pso)
+	if (!pso) {
 		return false;
+	}
 	replace(desc, layout, std::move(pso));
 	return true;
 }
@@ -347,8 +335,9 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::replace(
 
 bool DX12PipelineImpl::usesShader(uint64_t id) const
 {
-	if (m_isCompute)
+	if (m_isCompute) {
 		return m_computeDesc.cs.id == id;
+	}
 	const GfxGraphicsPipelineDesc& d = m_graphicsDesc;
 	return d.vs.id == id || d.ps.id == id || d.ds.id == id || d.hs.id == id || d.gs.id == id;
 }
@@ -371,32 +360,31 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildGraphicsPSO(
 	// シェーダー (VS は必須。PS は depth-only パスでは不要)
 	auto setShader = [&](ShaderHandle h, D3D12_SHADER_BYTECODE& out, const char* stage) -> bool
 	{
-		if (!h.valid())
+		if (!h.valid()) {
 			return true;
+		}
 		const DX12ShadRes* sh = dev->getShadRes(h.id);
-		if (!sh || sh->bytecode.empty())
-		{
+		if (!sh || sh->bytecode.empty()) {
 			reportPipelineError(dev, desc.debugName, std::string(stage) + " のシェーダーハンドルが無効です");
 			return false;
 		}
 		out = { sh->bytecode.data(), sh->bytecode.size() };
 		return true;
 	};
-	if (!desc.vs.valid())
-	{
+	if (!desc.vs.valid()) {
 		reportPipelineError(dev, desc.debugName, "VS は必須です");
 		return nullptr;
 	}
 	if (!setShader(desc.vs, psoDesc.VS, "VS") || !setShader(desc.ps, psoDesc.PS, "PS")
 	 || !setShader(desc.ds, psoDesc.DS, "DS") || !setShader(desc.hs, psoDesc.HS, "HS")
-	 || !setShader(desc.gs, psoDesc.GS, "GS"))
+	 || !setShader(desc.gs, psoDesc.GS, "GS")) {
 		return nullptr;
+	}
 
 	// BlendState
 	psoDesc.BlendState.AlphaToCoverageEnable  = desc.blendState.alphaToCoverageEnable  ? TRUE : FALSE;
 	psoDesc.BlendState.IndependentBlendEnable = desc.blendState.independentBlendEnable ? TRUE : FALSE;
-	for (uint32_t i = 0; i < GFX_MAX_RENDER_TARGETS; ++i)
-	{
+	for (uint32_t i = 0; i < GFX_MAX_RENDER_TARGETS; ++i) {
 		const GfxRenderTargetBlendDesc&  b = desc.blendState.renderTarget[i];
 		D3D12_RENDER_TARGET_BLEND_DESC&  o = psoDesc.BlendState.RenderTarget[i];
 		o.BlendEnable           = b.blendEnable   ? TRUE : FALSE;
@@ -455,8 +443,7 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildGraphicsPSO(
 	// InputLayout (semanticName は desc 内の文字列を指す。desc は PSO 作成まで有効)
 	D3D12_INPUT_ELEMENT_DESC inputElems[GFX_MAX_INPUT_ELEMENTS] = {};
 	const uint32_t inputCount = std::min(desc.inputLayout.elementCount, GFX_MAX_INPUT_ELEMENTS);
-	for (uint32_t i = 0; i < inputCount; ++i)
-	{
+	for (uint32_t i = 0; i < inputCount; ++i) {
 		const GfxInputElementDesc& e = desc.inputLayout.elements[i];
 		inputElems[i].SemanticName         = e.semanticName;
 		inputElems[i].SemanticIndex        = e.semanticIndex;
@@ -466,23 +453,24 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildGraphicsPSO(
 		inputElems[i].InputSlotClass       = static_cast<D3D12_INPUT_CLASSIFICATION>(e.inputSlotClass);
 		inputElems[i].InstanceDataStepRate = e.instanceDataStepRate;
 	}
-	if (inputCount > 0)
+	if (inputCount > 0) {
 		psoDesc.InputLayout = { inputElems, inputCount };
+	}
 
 	psoDesc.IBStripCutValue       = static_cast<D3D12_INDEX_BUFFER_STRIP_CUT_VALUE>(desc.ibStripCutValue);
 	psoDesc.PrimitiveTopologyType = static_cast<D3D12_PRIMITIVE_TOPOLOGY_TYPE>(desc.primitiveTopologyType);
 
 	psoDesc.NumRenderTargets = std::min(desc.numRenderTargets, GFX_MAX_RENDER_TARGETS);
-	for (uint32_t i = 0; i < psoDesc.NumRenderTargets; ++i)
+	for (uint32_t i = 0; i < psoDesc.NumRenderTargets; ++i) {
 		psoDesc.RTVFormats[i] = static_cast<DXGI_FORMAT>(desc.rtvFormats[i]);
+	}
 	psoDesc.DSVFormat  = static_cast<DXGI_FORMAT>(desc.dsvFormat);
 	psoDesc.SampleDesc = { desc.sampleCount, desc.sampleQuality };
 	psoDesc.NodeMask   = desc.nodeMask;
 	psoDesc.Flags      = static_cast<D3D12_PIPELINE_STATE_FLAGS>(desc.flags);
 
 	ComPtr<ID3D12PipelineState> pso;
-	if (FAILED(dev->device()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso))))
-	{
+	if (FAILED(dev->device()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)))) {
 		reportPipelineError(dev, desc.debugName, "CreateGraphicsPipelineState に失敗しました (シェーダーのシグネチャ / フォーマット / ステートの組み合わせを確認してください)");
 		return nullptr;
 	}
@@ -494,24 +482,24 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildGraphicsPSO(
 PipelineHandle DX12DeviceImpl::createGraphicsPipeline(const GfxGraphicsPipelineDesc* src)
 {
 	GfxGraphicsPipelineDesc d;
-	if (!readVersionedDesc(src, d, "createGraphicsPipeline"))
+	if (!readVersionedDesc(src, d, "createGraphicsPipeline")) {
 		return {};
+	}
 
 	auto layoutIt = m_bindingLayouts.find(d.bindingLayout.id);
-	if (layoutIt == m_bindingLayouts.end())
-	{
+	if (layoutIt == m_bindingLayouts.end()) {
 		fprintf(stderr, "[GfxEngine] createGraphicsPipeline: bindingLayout が無効です (%s)\n",
 			d.debugName ? d.debugName : "unnamed");
 		return {};
 	}
 
 	// セマンティクス名は必ず終端させる
-	for (auto& e : d.inputLayout.elements)
+	for (auto& e : d.inputLayout.elements) {
 		e.semanticName[GFX_MAX_SEMANTIC_NAME - 1] = '\0';
+	}
 
 	auto* impl = new DX12PipelineImpl();
-	if (!impl->create(this, d, layoutIt->second))
-	{
+	if (!impl->create(this, d, layoutIt->second)) {
 		delete impl;
 		return {};
 	}
@@ -526,13 +514,13 @@ PipelineHandle DX12DeviceImpl::createGraphicsPipeline(const GfxGraphicsPipelineD
 // v1 互換: GfxPipelineDesc を v2 (バインディングレイアウト + パイプライン) に変換して作成する
 PipelineHandle DX12DeviceImpl::createPipeline(const GfxPipelineDesc* desc)
 {
-	if (!desc)
+	if (!desc) {
 		return {};
+	}
 
 	// paramCount == 0 は設定漏れとして扱いエラーを返す
 	// GfxRootSignatureDesc::defaultLayout() または明示的な add() を使うこと
-	if (desc->rootSignature.paramCount == 0)
-	{
+	if (desc->rootSignature.paramCount == 0) {
 		fprintf(stderr, "[GfxEngine] createPipeline: rootSignature.paramCount == 0. "
 			"Use GfxRootSignatureDesc::defaultLayout() or add() explicitly.\n");
 		return {};
@@ -541,8 +529,9 @@ PipelineHandle DX12DeviceImpl::createPipeline(const GfxPipelineDesc* desc)
 	GfxBindingLayoutDesc layoutDesc = gfxConvertRootSignature(desc->rootSignature);
 	layoutDesc.debugName = desc->debugName;
 	const BindingLayoutHandle layout = createBindingLayout(&layoutDesc);
-	if (!layout.valid())
+	if (!layout.valid()) {
 		return {};
+	}
 
 	GfxGraphicsPipelineDesc pipeDesc = gfxConvertPipelineDesc(*desc);
 	pipeDesc.bindingLayout = layout;
@@ -555,7 +544,7 @@ PipelineHandle DX12DeviceImpl::createPipeline(const GfxPipelineDesc* desc)
 
 void DX12DeviceImpl::destroyPipeline(PipelineHandle h)
 {
-	if (!h.valid()) return;
+	if (!h.valid()) { return; }
 	auto* p = reinterpret_cast<IPipeline*>(h.id);
 	destroyPipelineImpl(static_cast<DX12PipelineImpl*>(p->self));
 }
@@ -564,7 +553,7 @@ void DX12DeviceImpl::destroyPipeline(PipelineHandle h)
 // impl (とラッパー) は CPU 側の情報だけなので即時に解放してよい。
 void DX12DeviceImpl::destroyPipelineImpl(DX12PipelineImpl* impl)
 {
-	if (!impl) return;
+	if (!impl) { return; }
 	m_pipelines.erase(reinterpret_cast<uint64_t>(impl->iface()));
 	deferRelease(impl->takePSO());
 	deferRelease(impl->takeRootSig());
@@ -591,18 +580,21 @@ ID3D12PipelineState* DX12DeviceImpl::getOrCreatePSO(
 	key.rtvCount   = rtvCount;
 	key.dsvFmt     = dsvFmt;
 	key.layoutHash = layoutHash;
-	for (uint32_t i = 0; i < rtvCount; ++i)
+	for (uint32_t i = 0; i < rtvCount; ++i) {
 		key.rtvFmts[i] = rtvFmts[i];
+	}
 
 	auto it = m_psoCache.find(key);
-	if (it != m_psoCache.end())
+	if (it != m_psoCache.end()) {
 		return it->second.Get();
+	}
 
 	const DXGI_FORMAT rtvFmt = rtvCount > 0 ? rtvFmts[0] : DXGI_FORMAT_UNKNOWN;
 
 	// シェーダーバイトコードを取得する (冒頭で取得済み)
-	if (!vs || vs->bytecode.empty() || !ps || ps->bytecode.empty())
+	if (!vs || vs->bytecode.empty() || !ps || ps->bytecode.empty()) {
 		return defaultPSOForFormat(rtvFmt);   // フォールバック
+	}
 
 	// buildInputLayout: VertexAttribute → セマンティクス変換はグローバルテーブルが担う
 	// getOrCreatePSO は後方互換パスのため vertexLayout 情報がない → 空レイアウト
@@ -616,8 +608,9 @@ ID3D12PipelineState* DX12DeviceImpl::getOrCreatePSO(
 	psoDesc.VS                                                = { vs->bytecode.data(), vs->bytecode.size() };
 
 	// RT なし (深度専用パス) のときは PS を設定しない
-	if (rtvFmt != DXGI_FORMAT_UNKNOWN)
+	if (rtvFmt != DXGI_FORMAT_UNKNOWN) {
 		psoDesc.PS = { ps->bytecode.data(), ps->bytecode.size() };
+	}
 
 	psoDesc.InputLayout = { inputElems, inputCount };
 
@@ -630,28 +623,23 @@ ID3D12PipelineState* DX12DeviceImpl::getOrCreatePSO(
 	psoDesc.PrimitiveTopologyType                             = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 
 	// RT の設定 (MRT 対応)
-	if (rtvCount > 0)
-	{
+	if (rtvCount > 0) {
 		psoDesc.NumRenderTargets = rtvCount;
-		for (uint32_t i = 0; i < rtvCount; ++i)
+		for (uint32_t i = 0; i < rtvCount; ++i) {
 			psoDesc.RTVFormats[i] = rtvFmts[i];
-	}
-	else
-	{
+		}
+	} else {
 		psoDesc.NumRenderTargets = 0;
 	}
 
 	// DS の設定
-	if (dsvFmt != DXGI_FORMAT_UNKNOWN)
-	{
+	if (dsvFmt != DXGI_FORMAT_UNKNOWN) {
 		psoDesc.DSVFormat                        = dsvFmt;
 		psoDesc.DepthStencilState.DepthEnable    = TRUE;
 		psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
 		psoDesc.DepthStencilState.DepthFunc      = D3D12_COMPARISON_FUNC_LESS;
 		psoDesc.DepthStencilState.StencilEnable  = FALSE;
-	}
-	else
-	{
+	} else {
 		psoDesc.DSVFormat                        = DXGI_FORMAT_UNKNOWN;
 		psoDesc.DepthStencilState.DepthEnable    = FALSE;
 		psoDesc.DepthStencilState.StencilEnable  = FALSE;
@@ -660,8 +648,7 @@ ID3D12PipelineState* DX12DeviceImpl::getOrCreatePSO(
 	psoDesc.SampleDesc = { 1, 0 };
 
 	ComPtr<ID3D12PipelineState> pso;
-	if (FAILED(m_device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso))))
-	{
+	if (FAILED(m_device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)))) {
 		OutputDebugStringA("[GfxEngine] getOrCreatePSO: CreateGraphicsPipelineState failed\n");
 		return defaultPSOForFormat(rtvFmt);   // フォールバック
 	}

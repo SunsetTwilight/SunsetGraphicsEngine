@@ -135,8 +135,9 @@ bool sameDesc(const GfxGraphicsPipelineDesc& a, const GfxGraphicsPipelineDesc& b
 std::string cbufferName(GraphicsEngine& engine, ShaderHandle h)
 {
 	auto r = std::make_unique<GfxShaderReflection>();
-	if (!engine.getShaderReflection(h, *r) || r->cbufferCount == 0)
+	if (!engine.getShaderReflection(h, *r) || r->cbufferCount == 0) {
 		return {};
+	}
 	return r->cbuffers[0].name;
 }
 
@@ -200,7 +201,7 @@ TEST_CASE("パイプライン: 記述子を取得し、変更して作り直せ�
 	CHECK_FALSE(f.engine.getPipelineDesc(PipelineHandle{ 12345 }, current));
 
 	const auto problems = f.log.problems();
-	for (const auto& s : problems) MESSAGE("D3D12: ", s);
+	for (const auto& s : problems) { MESSAGE("D3D12: ", s); }
 	CHECK(problems.empty());
 }
 
@@ -276,15 +277,15 @@ TEST_CASE("記述子 → JSON → 記述子 で同じパイプラインを作れ
 	// ハンドルはアセットの名前に置き換える
 	GfxJsonWriteOptions w;
 	w.writeHandle = [&](const GfxFieldInfo& field, uint64_t id) -> GfxJson {
-		if (id == 0) return GfxJson();
-		if (std::strcmp(field.name, "bindingLayout") == 0) return GfxJson("layout/main");
-		if (id == f.vs.id) return GfxJson("shaders/fullscreen.vs");
-		if (id == f.ps.id) return GfxJson("shaders/color.ps");
+		if (id == 0) { return GfxJson(); }
+		if (std::strcmp(field.name, "bindingLayout") == 0) { return GfxJson("layout/main"); }
+		if (id == f.vs.id) { return GfxJson("shaders/fullscreen.vs"); }
+		if (id == f.ps.id) { return GfxJson("shaders/color.ps"); }
 		return GfxJson();
 	};
 	GfxJsonReadOptions r;
 	r.readHandle = [&](const GfxFieldInfo&, const GfxJson& v, uint64_t& id) {
-		if (!v.isString()) return false;
+		if (!v.isString()) { return false; }
 		if (v.asString() == "layout/main")           { id = f.layout.id; return true; }
 		if (v.asString() == "shaders/fullscreen.vs") { id = f.vs.id;     return true; }
 		if (v.asString() == "shaders/color.ps")      { id = f.ps.id;     return true; }
@@ -344,8 +345,7 @@ TEST_CASE("ShaderLibrary: ファイルと #include の変更で作り直す")
 	// 更新時刻の変化を見つけた poll では待ち、次の poll で作り直す (debounce = 0 でも 1 回は待つ)
 	auto pollUntilDone = [&]() {
 		ShaderLibrary::PollResult total;
-		for (int i = 0; i < 3 && total.handles.empty(); ++i)
-		{
+		for (int i = 0; i < 3 && total.handles.empty(); ++i) {
 			auto r = lib.poll();
 			total.reloaded += r.reloaded;
 			total.failed   += r.failed;
@@ -411,22 +411,22 @@ TEST_CASE("ShaderLibrary: コンパイル中に保存された変更を見落と
 	REQUIRE(h.valid());
 
 	int last = 0;
-	for (int round = 0; round < 10; ++round)
-	{
+	for (int round = 0; round < 10; ++round) {
 		std::atomic<bool> done { false };
 		std::thread writer([&] {
-			for (int k = 0; k < 6; ++k)
-			{
+			for (int k = 0; k < 6; ++k) {
 				dir.write("busy.ps.hlsl", source(++last));
 				std::this_thread::sleep_for(std::chrono::milliseconds(2 + round % 4));
 			}
 			done = true;
 		});
-		while (!done)
+		while (!done) {
 			lib.poll();
+		}
 		writer.join();
-		for (int i = 0; i < 20; ++i)
+		for (int i = 0; i < 20; ++i) {
 			lib.poll();
+		}
 		CHECK(cbufferName(f.engine, h) == "CB" + std::to_string(last));
 	}
 	lib.clear();
