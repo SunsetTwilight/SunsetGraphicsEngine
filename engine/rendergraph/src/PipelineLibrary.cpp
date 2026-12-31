@@ -26,18 +26,18 @@ namespace Gfx::Rg
 
 		bool readStage(const GfxJson& v, const std::string& path, ShaderStageAsset& out, GfxJsonDiagnostics& d)
 		{
-			if (!v.isObject()) { d.errors.push_back(path + ": オブジェクト ({ \"file\": ... }) が必要です"); return false; }
+			if (!v.isObject()) { d.errors.push_back(path + ": " + gfxText(GfxMsg::NeedFileObject)); return false; }
 			bool ok = true;
 			for (size_t i = 0; i < v.keys().size(); ++i) {
 				const std::string& key = v.keys()[i];
 				const GfxJson&     val = v.valueAt(i);
 				const std::string  kp  = path + "." + key;
 				if (key == "file" || key == "entry" || key == "profile") {
-					if (!val.isString()) { d.errors.push_back(kp + ": 文字列が必要です"); ok = false; continue; }
+					if (!val.isString()) { d.errors.push_back(kp + ": " + gfxText(GfxMsg::NeedString)); ok = false; continue; }
 					(key == "file" ? out.file : key == "entry" ? out.entry : out.profile) = val.asString();
 				} else if (key == "defines") {
 					if (!val.isObject()) {
-						d.errors.push_back(kp + ": オブジェクト ({ 名前: 値 }) が必要です");
+						d.errors.push_back(kp + ": " + gfxText(GfxMsg::NeedValueMap));
 						ok = false;
 						continue;
 					}
@@ -53,17 +53,17 @@ namespace Gfx::Rg
 						} else if (dv.isBool())   {
 							value = dv.asBool() ? "1" : "0";
 						} else {
-							d.errors.push_back(kp + "." + val.keys()[k] + ": 文字列か数値が必要です");
+							d.errors.push_back(kp + "." + val.keys()[k] + ": " + gfxText(GfxMsg::NeedStringOrNumber));
 							ok = false;
 							continue;
 						}
 						out.defines.emplace_back(val.keys()[k], value);
 					}
 				} else {
-					d.warnings.push_back(kp + ": 知らないキーなので無視します");
+					d.warnings.push_back(kp + ": " + gfxText(GfxMsg::UnknownKeyIgnored));
 				}
 			}
-			if (out.file.empty()) { d.errors.push_back(path + ".file: シェーダーのファイルがありません"); ok = false; }
+			if (out.file.empty()) { d.errors.push_back(path + ".file: " + gfxText(GfxMsg::ShaderFileUnset)); ok = false; }
 			return ok;
 		}
 
@@ -88,7 +88,7 @@ namespace Gfx::Rg
 		GfxJsonDiagnostics& d = diag ? *diag : local;
 		const size_t errorsBefore = d.errors.size();
 		if (!json.isObject()) {
-			d.errors.push_back("(root): オブジェクトが必要です");
+			d.errors.push_back("(root): " + gfxText(GfxMsg::NeedObject));
 			return false;
 		}
 		PipelineAsset a;
@@ -97,9 +97,9 @@ namespace Gfx::Rg
 			const GfxJson&     v   = json.valueAt(i);
 			if (key == "version") {
 				if (!v.isNumber()) {
-					d.errors.push_back("version: 数値が必要です");
+					d.errors.push_back("version: " + gfxText(GfxMsg::NeedNumber));
 				} else if (v.asNumber() > 1) {
-					d.warnings.push_back("version: 新しい形式のアセットです。知らない項目は無視します");
+					d.warnings.push_back("version: " + gfxText(GfxMsg::AssetNewerVersion));
 				}
 			} else if (key == "type") {
 				if (v.isString() && v.asString() == "graphics")     {
@@ -107,18 +107,18 @@ namespace Gfx::Rg
 				} else if (v.isString() && v.asString() == "compute") {
 					a.compute = true;
 				} else {
-					d.errors.push_back("type: \"graphics\" か \"compute\" です");
+					d.errors.push_back("type: " + gfxText(GfxMsg::AssetTypeChoice));
 				}
 			} else if (key == "shaders" || key == "layout" || key == "state") {
 				continue;   // type を読んでから
 			} else {
-				d.warnings.push_back(key + ": 知らないキーなので無視します");
+				d.warnings.push_back(key + ": " + gfxText(GfxMsg::UnknownKeyIgnored));
 			}
 		}
 
 		if (const GfxJson* shaders = json.find("shaders")) {
 			if (!shaders->isObject()) {
-				d.errors.push_back("shaders: オブジェクトが必要です");
+				d.errors.push_back("shaders: " + gfxText(GfxMsg::NeedObject));
 			} else {
 				for (size_t i = 0; i < shaders->keys().size(); ++i) {
 					const std::string& stage = shaders->keys()[i];
@@ -131,7 +131,7 @@ namespace Gfx::Rg
 					} else if (a.compute && stage == "cs") {
 						target = &a.cs;
 					} else {
-						d.errors.push_back(sp + (a.compute ? ": compute のパイプラインは cs だけです" : ": graphics のパイプラインは vs / ps です"));
+						d.errors.push_back(sp + ": " + (a.compute ? gfxText(GfxMsg::ComputeStages) : gfxText(GfxMsg::GraphicsStages)));
 						continue;
 					}
 					readStage(shaders->valueAt(i), sp, *target, d);
@@ -139,7 +139,7 @@ namespace Gfx::Rg
 			}
 		}
 		if (a.compute ? !a.cs.used() : !a.vs.used()) {
-			d.errors.push_back(a.compute ? "shaders.cs: Compute シェーダーがありません" : "shaders.vs: 頂点シェーダーがありません");
+			d.errors.push_back(a.compute ? "shaders.cs: " + gfxText(GfxMsg::NoComputeShader) : "shaders.vs: " + gfxText(GfxMsg::NoVertexShader));
 		}
 
 		if (const GfxJson* layout = json.find("layout")) {
@@ -149,7 +149,7 @@ namespace Gfx::Rg
 		}
 		if (const GfxJson* state = json.find("state")) {
 			if (a.compute) {
-				d.warnings.push_back("state: compute のパイプラインでは使わないので無視します");
+				d.warnings.push_back("state: " + gfxText(GfxMsg::ComputeIgnores));
 			} else {
 				GfxJsonDiagnostics sd;
 				gfxFromJson(*state, a.state, &sd);
@@ -225,7 +225,7 @@ namespace Gfx::Rg
 	{
 		std::string text;
 		if (!readTextFile(e.watch.path(), text)) {
-			error(e.path + ": パイプラインのアセットを読めません");
+			error(e.path + ": " + gfxText(GfxMsg::PipelineUnreadable));
 			return false;
 		}
 		GfxJson json;
@@ -237,7 +237,7 @@ namespace Gfx::Rg
 		GfxJsonDiagnostics diag;
 		const bool ok = pipelineAssetFromJson(json, out, &diag);
 		for (const auto& s : diag.errors)   { error(e.path + ": " + s); }
-		for (const auto& s : diag.warnings) { error(e.path + ": (警告) " + s); }
+		for (const auto& s : diag.warnings) { error(e.path + ": " + gfxText(GfxMsg::WarningOf, s)); }
 		return ok;
 	}
 
@@ -283,7 +283,7 @@ namespace Gfx::Rg
 			e->layout   = m_engine.createBindingLayout(d);
 			if (!e->layout.valid()) {
 				e->layoutFailed = true;
-				error(path + ": バインディングレイアウトを作れません (詳しくはデバッグメッセージ)");
+				error(path + ": " + gfxText(GfxMsg::LayoutFailed));
 			}
 		}
 		return e->layout;
@@ -339,8 +339,7 @@ namespace Gfx::Rg
 						found = sameSemantic(p.semanticName, p.semanticIndex, d.inputLayout.elements[k].semanticName, d.inputLayout.elements[k].semanticIndex);
 					}
 					if (!found) {
-						add(std::string("VS の入力 ") + p.semanticName + std::to_string(p.semanticIndex) +
-						    " がパイプラインの入力レイアウト (state.inputLayout) にありません");
+						add(gfxText(GfxMsg::VsInputMissing, p.semanticName, p.semanticIndex));
 					}
 				}
 			}
@@ -355,7 +354,7 @@ namespace Gfx::Rg
 						found = sameSemantic(p.semanticName, p.semanticIndex, vsRef->outputs[k].semanticName, vsRef->outputs[k].semanticIndex);
 					}
 					if (!found) {
-						add(std::string("PS の入力 ") + p.semanticName + std::to_string(p.semanticIndex) + " を VS が出力していません");
+						add(gfxText(GfxMsg::PsInputMissing, p.semanticName, p.semanticIndex));
 					}
 				}
 			}
@@ -378,7 +377,7 @@ namespace Gfx::Rg
 		Variant v;
 		v.targets = targets;
 		if (e->asset.compute) {
-			error(path + ": Compute のパイプラインを Raster のパスで使っています");
+			error(path + ": " + gfxText(GfxMsg::ComputeInRaster));
 		} else {
 			const BindingLayoutHandle layout = layoutHandle(path);
 			const ShaderHandle vs = loadShader(*e, e->asset.vs, ShaderStage::Vertex, "vs");
@@ -398,7 +397,7 @@ namespace Gfx::Rg
 				v.handle = m_engine.createPipeline(d);
 				if (!v.handle.valid()) {
 					const std::string why = explainGraphicsFailure(m_engine, d);
-					error(path + ": パイプラインを作れません (" + (why.empty() ? "詳しくはデバッグメッセージ" : why) + ")");
+					error(path + ": " + gfxText(GfxMsg::PipelineFailed, (why.empty() ? gfxText(GfxMsg::SeeDebug) : why)));
 				}
 			}
 		}
@@ -422,7 +421,7 @@ namespace Gfx::Rg
 		Variant v;
 		v.computeVariant = true;
 		if (!e->asset.compute) {
-			error(path + ": graphics のパイプラインを Compute のパスで使っています");
+			error(path + ": " + gfxText(GfxMsg::GraphicsInCompute));
 		} else {
 			const BindingLayoutHandle layout = layoutHandle(path);
 			const ShaderHandle cs = loadShader(*e, e->asset.cs, ShaderStage::Compute, "cs");
@@ -433,7 +432,7 @@ namespace Gfx::Rg
 				d.debugName     = e->debugName.c_str();
 				v.handle = m_engine.createPipeline(d);
 				if (!v.handle.valid()) {
-					error(path + ": パイプラインを作れません (詳しくはデバッグメッセージ)");
+					error(path + ": " + gfxText(GfxMsg::PipelineFailedDebug));
 				}
 			}
 		}
@@ -484,7 +483,7 @@ namespace Gfx::Rg
 			d.debugName = e.debugName.c_str();
 			layout = m_engine.createBindingLayout(d);
 			if (!layout.valid()) {
-				error(e.path + ": 新しいバインディングレイアウトを作れないので、前のままにします");
+				error(e.path + ": " + gfxText(GfxMsg::LayoutKept));
 				return false;
 			}
 			newLayout = true;
@@ -553,7 +552,7 @@ namespace Gfx::Rg
 				}
 			}
 			dropNewLayout();
-			error(e.path + ": 新しいアセットでパイプラインを作れないので、前のままにします (" + (why.empty() ? "詳しくはデバッグメッセージ" : why) + ")");
+			error(e.path + ": " + gfxText(GfxMsg::PipelineKept, (why.empty() ? gfxText(GfxMsg::SeeDebug) : why)));
 			return false;
 		}
 
@@ -575,7 +574,7 @@ namespace Gfx::Rg
 		PipelineAsset next;
 		if (!readAsset(*e, next)) {
 			if (e->ok) {
-				error(path + ": 読めないので、前のアセットのままにします");
+				error(path + ": " + gfxText(GfxMsg::AssetKept));
 			}
 			return false;
 		}
@@ -611,7 +610,7 @@ namespace Gfx::Rg
 	{
 		Entry* e = entry(path);
 		if (!e->ok) {
-			error(path + ": 保存するアセットがありません");
+			error(path + ": " + gfxText(GfxMsg::NoAssetToSave));
 			return false;
 		}
 		std::string err;

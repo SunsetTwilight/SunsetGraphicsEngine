@@ -43,6 +43,9 @@ extern "C" {
 // ラッパーは自分のヘッダーの gfxCurrentABIInfo() と比較し、一致しなければ初期化しない。
 GFX_CORE_API void gfxCoreGetABIInfo(GfxABIInfo* out);
 
+// メッセージの言語 (GfxTextMode の値)。本体と、このあと読み込むバックエンドの DLL に効く。gfxEngineInit の前に呼ぶ
+GFX_CORE_API void gfxCoreSetTextMode(uint32_t mode);
+
 // ---- エンジン ----
 GFX_CORE_API GfxEngine* gfxEngineCreate(void);
 GFX_CORE_API void       gfxEngineDestroy(GfxEngine* engine);   // shutdown も行う

@@ -36,6 +36,7 @@
 // ============================================================
 
 #include "gfx/schema/GfxSchema.h"
+#include "gfx/schema/GfxText.h"
 
 #include <algorithm>
 #include <charconv>
@@ -260,7 +261,7 @@ namespace GfxJsonDetail
 			}
 			skipSpace();
 			if (m_pos != m_s.size()) {
-				m_error = "値のあとに余分な文字があります";
+				m_error = gfxText(GfxMsg::JsonTrailing);
 				return fail(error);
 			}
 			return true;
@@ -296,7 +297,7 @@ namespace GfxJsonDetail
 		bool literal(std::string_view word)
 		{
 			if (m_s.substr(m_pos, word.size()) != word) {
-				m_error = "不明な値です";
+				m_error = gfxText(GfxMsg::JsonUnknownValue);
 				return false;
 			}
 			m_pos += word.size();
@@ -305,8 +306,8 @@ namespace GfxJsonDetail
 
 		bool value(GfxJson& out, int depth)
 		{
-			if (depth > kMaxDepth) { m_error = "入れ子が深すぎます"; return false; }
-			if (m_pos >= m_s.size()) { m_error = "値がありません"; return false; }
+			if (depth > kMaxDepth) { m_error = gfxText(GfxMsg::JsonTooDeep); return false; }
+			if (m_pos >= m_s.size()) { m_error = gfxText(GfxMsg::JsonNoValue); return false; }
 			const char c = m_s[m_pos];
 			if (c == '{') { return object(out, depth); }
 			if (c == '[') { return array(out, depth); }
@@ -320,7 +321,7 @@ namespace GfxJsonDetail
 			if (c == 'f') { if (!literal("false")) { return false; } out = GfxJson(false); return true; }
 			if (c == 'n') { if (!literal("null"))  { return false; } out = GfxJson();      return true; }
 			if (c == '-' || (c >= '0' && c <= '9')) { return number(out); }
-			m_error = std::string("予期しない文字 '") + c + "' です";
+			m_error = gfxText(GfxMsg::JsonUnexpectedChar, c);
 			return false;
 		}
 
@@ -329,22 +330,22 @@ namespace GfxJsonDetail
 			const size_t start = m_pos;
 			if (m_s[m_pos] == '-') { ++m_pos; }
 			auto digits = [&]() { size_t n = 0; while (m_pos < m_s.size() && m_s[m_pos] >= '0' && m_s[m_pos] <= '9') { ++m_pos; ++n; } return n; };
-			if (digits() == 0) { m_error = "数値が不正です"; return false; }
+			if (digits() == 0) { m_error = gfxText(GfxMsg::JsonBadNumber); return false; }
 			if (m_pos < m_s.size() && m_s[m_pos] == '.') {
 				++m_pos;
-				if (digits() == 0) { m_error = "小数点のあとに数字がありません"; return false; }
+				if (digits() == 0) { m_error = gfxText(GfxMsg::JsonNoFraction); return false; }
 			}
 			if (m_pos < m_s.size() && (m_s[m_pos] == 'e' || m_s[m_pos] == 'E')) {
 				++m_pos;
 				if (m_pos < m_s.size() && (m_s[m_pos] == '+' || m_s[m_pos] == '-')) { ++m_pos; }
-				if (digits() == 0) { m_error = "指数が不正です"; return false; }
+				if (digits() == 0) { m_error = gfxText(GfxMsg::JsonBadExponent); return false; }
 			}
 			double v = 0.0;
 			const char* first = m_s.data() + start;
 			const char* last  = m_s.data() + m_pos;
 			const auto r = std::from_chars(first, last, v);   // ロケールに依存しない
 			if (r.ec != std::errc() || r.ptr != last) {
-				m_error = "数値が範囲外です";
+				m_error = gfxText(GfxMsg::JsonNumberRange);
 				m_pos = start;
 				return false;
 			}
@@ -373,7 +374,7 @@ namespace GfxJsonDetail
 
 		bool hex4(uint32_t& out)
 		{
-			if (m_pos + 4 > m_s.size()) { m_error = "\\u のあとに 16 進数 4 桁が必要です"; return false; }
+			if (m_pos + 4 > m_s.size()) { m_error = gfxText(GfxMsg::JsonBadUnicode); return false; }
 			out = 0;
 			for (int i = 0; i < 4; ++i) {
 				const char c = m_s[m_pos++];
@@ -385,7 +386,7 @@ namespace GfxJsonDetail
 				} else if (c >= 'A' && c <= 'F') {
 					out |= static_cast<uint32_t>(c - 'A' + 10);
 				} else {
-					m_error = "\\u のあとに 16 進数 4 桁が必要です";
+					m_error = gfxText(GfxMsg::JsonBadUnicode);
 					return false;
 				}
 			}
@@ -400,7 +401,7 @@ namespace GfxJsonDetail
 				if (c == '"') {
 					return true;
 				}
-				if (static_cast<unsigned char>(c) < 0x20) { --m_pos; m_error = "文字列に制御文字があります"; return false; }
+				if (static_cast<unsigned char>(c) < 0x20) { --m_pos; m_error = gfxText(GfxMsg::JsonControlChar); return false; }
 				if (c != '\\') { out += c; continue; }
 				if (m_pos >= m_s.size()) { break; }
 				const char e = m_s[m_pos++];
@@ -420,11 +421,11 @@ namespace GfxJsonDetail
 					if (cp >= 0xD800 && cp <= 0xDBFF) {   // サロゲートペア
 						uint32_t lo = 0;
 						if (m_pos + 2 > m_s.size() || m_s[m_pos] != '\\' || m_s[m_pos + 1] != 'u') {
-							m_error = "サロゲートペアの後半がありません";
+							m_error = gfxText(GfxMsg::JsonNoLowSurrogate);
 							return false;
 						}
 						m_pos += 2;
-						if (!hex4(lo) || lo < 0xDC00 || lo > 0xDFFF) { m_error = "サロゲートペアが不正です"; return false; }
+						if (!hex4(lo) || lo < 0xDC00 || lo > 0xDFFF) { m_error = gfxText(GfxMsg::JsonBadSurrogate); return false; }
 						cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
 					}
 					appendUtf8(out, cp);
@@ -432,11 +433,11 @@ namespace GfxJsonDetail
 				}
 				default:
 					--m_pos;
-					m_error = std::string("不明なエスケープ \\") + e + " です";
+					m_error = gfxText(GfxMsg::JsonBadEscape, e);
 					return false;
 				}
 			}
-			m_error = "文字列が閉じていません";
+			m_error = gfxText(GfxMsg::JsonOpenString);
 			return false;
 		}
 
@@ -454,7 +455,7 @@ namespace GfxJsonDetail
 				skipSpace();
 				if (m_pos < m_s.size() && m_s[m_pos] == ',') { ++m_pos; continue; }
 				if (m_pos < m_s.size() && m_s[m_pos] == ']') { ++m_pos; return true; }
-				m_error = "配列に ',' か ']' が必要です";
+				m_error = gfxText(GfxMsg::JsonArrayEnd);
 				return false;
 			}
 		}
@@ -467,11 +468,11 @@ namespace GfxJsonDetail
 			if (m_pos < m_s.size() && m_s[m_pos] == '}') { ++m_pos; return true; }
 			for (;;) {
 				skipSpace();
-				if (m_pos >= m_s.size() || m_s[m_pos] != '"') { m_error = "オブジェクトのキーは文字列です"; return false; }
+				if (m_pos >= m_s.size() || m_s[m_pos] != '"') { m_error = gfxText(GfxMsg::JsonKeyString); return false; }
 				std::string key;
 				if (!string(key)) { return false; }
 				skipSpace();
-				if (m_pos >= m_s.size() || m_s[m_pos] != ':') { m_error = "キーのあとに ':' が必要です"; return false; }
+				if (m_pos >= m_s.size() || m_s[m_pos] != ':') { m_error = gfxText(GfxMsg::JsonColon); return false; }
 				++m_pos;
 				skipSpace();
 				GfxJson item;
@@ -480,7 +481,7 @@ namespace GfxJsonDetail
 				skipSpace();
 				if (m_pos < m_s.size() && m_s[m_pos] == ',') { ++m_pos; continue; }
 				if (m_pos < m_s.size() && m_s[m_pos] == '}') { ++m_pos; return true; }
-				m_error = "オブジェクトに ',' か '}' が必要です";
+				m_error = gfxText(GfxMsg::JsonObjectEnd);
 				return false;
 			}
 		}
@@ -745,10 +746,10 @@ namespace GfxJsonDetail
 	inline bool readInteger(const GfxJson& v, double lo, double hi, ReadContext& ctx, double& out)
 	{
 		if (v.isBool()) { out = v.asBool() ? 1.0 : 0.0; return true; }
-		if (!v.isNumber()) { ctx.error("数値が必要です"); return false; }
+		if (!v.isNumber()) { ctx.error(gfxText(GfxMsg::NeedNumber)); return false; }
 		const double d = v.asNumber();
-		if (d != std::floor(d)) { ctx.error("整数が必要です"); return false; }
-		if (d < lo || d > hi)   { ctx.error("値が型の範囲外です"); return false; }
+		if (d != std::floor(d)) { ctx.error(gfxText(GfxMsg::NeedInteger)); return false; }
+		if (d < lo || d > hi)   { ctx.error(gfxText(GfxMsg::OutOfTypeRange)); return false; }
 		out = d;
 		return true;
 	}
@@ -756,7 +757,7 @@ namespace GfxJsonDetail
 	inline void checkRange(const GfxFieldInfo& f, double v, ReadContext& ctx)
 	{
 		if (f.minValue < f.maxValue && (v < f.minValue || v > f.maxValue)) {
-			ctx.warning("値 " + std::to_string(v) + " が推奨範囲 [" + std::to_string(f.minValue) + ", " + std::to_string(f.maxValue) + "] の外です");
+			ctx.warning(gfxText(GfxMsg::OutOfAdvisedRange, v, f.minValue, f.maxValue));
 		}
 	}
 
@@ -767,7 +768,7 @@ namespace GfxJsonDetail
 			if (!readInteger(v, 0, 18446744073709551615.0, ctx, d)) { return false; }
 			out = static_cast<uint64_t>(d);
 			if (ei && !gfxEnumName(ei, out)) {
-				ctx.warning("列挙子の表にない値 " + std::to_string(out) + " です");
+				ctx.warning(gfxText(GfxMsg::UnknownEnumValue, out));
 			}
 			return true;
 		}
@@ -775,10 +776,10 @@ namespace GfxJsonDetail
 			if (gfxEnumValue(ei, v.asString().c_str(), out)) {
 				return true;
 			}
-			ctx.error("列挙子 '" + v.asString() + "' は " + (ei ? ei->name : "?") + " にありません");
+			ctx.error(gfxText(GfxMsg::UnknownEnumName, v.asString(), (ei ? ei->name : "?")));
 			return false;
 		}
-		ctx.error("列挙子の名前 (文字列) が必要です");
+		ctx.error(gfxText(GfxMsg::NeedEnumName));
 		return false;
 	}
 
@@ -822,7 +823,7 @@ namespace GfxJsonDetail
 		case GfxFieldType::Bool:
 			if (v.isBool())   { *static_cast<bool*>(p) = v.asBool(); return true; }
 			if (v.isNumber()) { *static_cast<bool*>(p) = v.asNumber() != 0.0; return true; }
-			ctx.error("true / false が必要です");
+			ctx.error(gfxText(GfxMsg::NeedBool));
 			return false;
 		case GfxFieldType::UInt8:
 		{
@@ -861,7 +862,7 @@ namespace GfxJsonDetail
 				} else if (std::fabs(d) <= fmax * (1.0 + 1.0 / 16777216.0)) {   // FLT_MAX の最短表記 (3.4028235e+38) は少しだけ大きい
 					x = static_cast<float>(d > 0 ? fmax : -fmax);
 				} else {
-					ctx.error("float の範囲外です");
+					ctx.error(gfxText(GfxMsg::OutOfFloatRange));
 					return false;
 				}
 				checkRange(f, d, ctx);
@@ -872,7 +873,7 @@ namespace GfxJsonDetail
 			} else if (v.isString() && v.asString() == "nan")  {
 				x =  std::numeric_limits<float>::quiet_NaN();
 			} else {
-				ctx.error("数値が必要です");
+				ctx.error(gfxText(GfxMsg::NeedNumber));
 				return false;
 			}
 			std::memcpy(p, &x, 4);
@@ -893,17 +894,17 @@ namespace GfxJsonDetail
 			return true;
 		}
 		case GfxFieldType::Struct:
-			if (!v.isObject()) { ctx.error("オブジェクトが必要です"); return false; }
+			if (!v.isObject()) { ctx.error(gfxText(GfxMsg::NeedObject)); return false; }
 			return f.structInfo ? structFromJson(f.structInfo, v, p, ctx) : false;
 		case GfxFieldType::Handle:
 		{
 			if (!ctx.opts.readHandle) {
-				ctx.warning("ハンドルは読み込めないので無視します (GfxJsonReadOptions::readHandle を設定してください)");
+				ctx.warning(gfxText(GfxMsg::HandleIgnored));
 				return true;
 			}
 			uint64_t id = 0;
 			if (!ctx.opts.readHandle(f, v, id)) {
-				ctx.error("ハンドルを解決できません");
+				ctx.error(gfxText(GfxMsg::HandleUnresolved));
 				return false;
 			}
 			gfxWriteUnsigned(p, f.size, id);
@@ -926,15 +927,15 @@ namespace GfxJsonDetail
 			const GfxFieldInfo* f = gfxFindField(si, key.c_str());
 			if (!f) {
 				if (ctx.opts.unknownFieldIsError) {
-					ctx.error(std::string(si->name) + " にないフィールドです");
+					ctx.error(gfxText(GfxMsg::UnknownField, std::string(si->name)));
 					ok = false;
 				} else                              {
-					ctx.warning(std::string(si->name) + " にないフィールドなので無視します");
+					ctx.warning(gfxText(GfxMsg::UnknownFieldIgnored, std::string(si->name)));
 				}
 				continue;
 			}
 			if (f->type == GfxFieldType::CString || f->type == GfxFieldType::Pointer) {
-				ctx.warning("このフィールドは JSON から読み込めないので無視します");
+				ctx.warning(gfxText(GfxMsg::FieldNotReadable));
 				continue;
 			}
 			if (std::strcmp(f->name, "structSize") == 0) {
@@ -942,10 +943,10 @@ namespace GfxJsonDetail
 			}
 
 			if (f->type == GfxFieldType::Char) {
-				if (!v.isString()) { ctx.error("文字列が必要です"); ok = false; continue; }
+				if (!v.isString()) { ctx.error(gfxText(GfxMsg::NeedString)); ok = false; continue; }
 				const std::string& s = v.asString();
 				if (s.size() + 1 > f->arrayCount) {
-					ctx.error("文字列が長すぎます (最大 " + std::to_string(f->arrayCount - 1) + " バイト)");
+					ctx.error(gfxText(GfxMsg::StringTooLong, f->arrayCount - 1));
 					ok = false;
 					continue;
 				}
@@ -960,9 +961,9 @@ namespace GfxJsonDetail
 				continue;
 			}
 
-			if (!v.isArray()) { ctx.error("配列が必要です"); ok = false; continue; }
+			if (!v.isArray()) { ctx.error(gfxText(GfxMsg::NeedArray)); ok = false; continue; }
 			if (v.size() > f->arrayCount) {
-				ctx.error("要素が多すぎます (最大 " + std::to_string(f->arrayCount) + " 個)");
+				ctx.error(gfxText(GfxMsg::TooManyElements, f->arrayCount));
 				ok = false;
 				continue;
 			}
@@ -994,11 +995,11 @@ inline bool gfxStructFromJson(const GfxStructInfo* si, const GfxJson& json, void
 	GfxJsonDiagnostics local;
 	GfxJsonDiagnostics& d = diag ? *diag : local;
 	if (!si || !obj) {
-		d.errors.push_back("型の情報がありません");
+		d.errors.push_back(gfxText(GfxMsg::NoTypeInfo));
 		return false;
 	}
 	if (!json.isObject()) {
-		d.errors.push_back(std::string(si->name) + ": JSON のオブジェクトが必要です");
+		d.errors.push_back(std::string(si->name) + ": " + gfxText(GfxMsg::NeedJsonObject));
 		return false;
 	}
 	GfxJsonDetail::ReadContext ctx{ opts, d, {} };

@@ -2,6 +2,7 @@
 //  engine/rendergraph/src/Compiler.cpp
 // ============================================================
 #include "gfx/rendergraph/Compiler.h"
+#include "gfx/schema/GfxText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -239,7 +240,7 @@ namespace Gfx::Rg
 				std::set<std::string> names;
 				for (const auto& p : m_g.parameters) {
 					if (p.name.empty() || !names.insert(p.name).second) {
-						error("parameters." + p.name, "パラメーターの名前が空か、重なっています");
+						error("parameters." + p.name, gfxText(GfxMsg::ParameterNameBad));
 						continue;
 					}
 					m_params[p.name] = p;
@@ -247,7 +248,7 @@ namespace Gfx::Rg
 				for (const auto& [name, value] : m_opt.parameters) {
 					auto it = m_params.find(name);
 					if (it == m_params.end()) {
-						warning("parameters." + name, "グラフにないパラメーターなので、上書きを無視します");
+						warning("parameters." + name, gfxText(GfxMsg::OverrideIgnored));
 						continue;
 					}
 					it->second.value = value;
@@ -263,56 +264,56 @@ namespace Gfx::Rg
 				for (size_t i = 0; i < m_g.resources.size(); ++i) {
 					const ResourceDesc& r = m_g.resources[i];
 					const std::string path = "resources." + r.name;
-					if (r.name.empty()) { error("resources", "名前のないリソースがあります"); continue; }
-					if (m_resIndex.count(r.name)) { error(path, "同じ名前のリソースがすでにあります"); continue; }
+					if (r.name.empty()) { error("resources", gfxText(GfxMsg::ResourceNoName)); continue; }
+					if (m_resIndex.count(r.name)) { error(path, gfxText(GfxMsg::ResourceDuplicate)); continue; }
 					if (r.name.find('@') != std::string::npos) {
-						error(path, "名前に @ は使えません (name@prev は前フレームの内容を表します)");
+						error(path, gfxText(GfxMsg::NameHasAt));
 					}
 					if (isImportedName(r.name) && r.kind != ResourceKind::Imported) {
-						error(path, "$ で始まる名前はインポート (アプリが渡すリソース) です。kind を imported にするか、名前を変えてください");
+						error(path, gfxText(GfxMsg::NameIsImport));
 					}
 
 					if (r.kind == ResourceKind::Texture) {
 						if (r.format == GfxFormat::Unknown) {
-							error(path + ".format", "テクスチャのフォーマットがありません");
+							error(path + ".format", gfxText(GfxMsg::TextureNoFormat));
 						}
 						if (r.size.relative && !(r.size.scale > 0.0f)) {
-							error(path + ".size.relative", "比率は 0 より大きい値です");
+							error(path + ".size.relative", gfxText(GfxMsg::RatioPositive));
 						}
 						if (!r.size.relative && (r.size.width == 0 || r.size.height == 0)) {
-							error(path + ".size", "幅と高さは 1 以上です");
+							error(path + ".size", gfxText(GfxMsg::SizeAtLeastOne));
 						}
 						const uint32_t s = r.sampleCount;
 						if (s != 1 && s != 2 && s != 4 && s != 8 && s != 16 && s != 32) {
-							error(path + ".samples", "サンプル数は 1 / 2 / 4 / 8 / 16 / 32 のどれかです");
+							error(path + ".samples", gfxText(GfxMsg::SampleCountChoice));
 						}
 						if (s > 1 && r.mipLevels > 1) {
-							error(path + ".mips", "MSAA のテクスチャは mip を持てません");
+							error(path + ".mips", gfxText(GfxMsg::MsaaNoMips));
 						}
 						if (s > 1 && r.dimension == TextureDimension::Tex3D) {
-							error(path + ".samples", "3D のテクスチャは MSAA にできません");
+							error(path + ".samples", gfxText(GfxMsg::Tex3DNoMsaa));
 						}
 						if (r.dimension == TextureDimension::Tex3D && r.arraySize != 1) {
-							error(path + ".array", "3D のテクスチャは配列にできません");
+							error(path + ".array", gfxText(GfxMsg::Tex3DNoArray));
 						}
 						if (r.dimension != TextureDimension::Tex3D && r.depth != 1) {
-							error(path + ".depth", "depth は 3D のテクスチャだけで使います");
+							error(path + ".depth", gfxText(GfxMsg::DepthOnly3D));
 						}
 						if (r.dimension == TextureDimension::Cube && !r.size.relative && r.size.width != r.size.height) {
-							error(path + ".size", "キューブのテクスチャは幅と高さを同じにしてください");
+							error(path + ".size", gfxText(GfxMsg::CubeSquare));
 						}
 						if (r.clear.hasDepth && !isDepthFormat(r.format)) {
-							warning(path + ".clear.depth", "深度のフォーマットではないので、深度のクリア値は使いません");
+							warning(path + ".clear.depth", gfxText(GfxMsg::ClearDepthIgnored));
 						}
 					}
 					if (r.kind == ResourceKind::Buffer && r.byteSize == 0) {
-						error(path + ".bytes", "バッファの大きさがありません");
+						error(path + ".bytes", gfxText(GfxMsg::BufferNoSize));
 					}
 					if (r.history) {
 						if (r.kind != ResourceKind::Texture) {
-							error(path + ".history", "前フレームの内容を残せるのはテクスチャだけです");
+							error(path + ".history", gfxText(GfxMsg::HistoryTextureOnly));
 						} else if (r.mipLevels != 1 || r.layers() != 1) {
-							error(path + ".history", "前フレームの内容を残すテクスチャは、当面は mip / 配列を持てません");
+							error(path + ".history", gfxText(GfxMsg::HistoryNoMips));
 						}
 					}
 
@@ -339,7 +340,7 @@ namespace Gfx::Rg
 					auto bi = m_resIndex.find(base);
 					const ResourceDesc* rd = bi != m_resIndex.end() ? descOf(bi->second) : nullptr;
 					if (!rd || !rd->history) {
-						error(path, "'" + base + "' は history: true のリソースではないので、前フレームの内容 (@prev) は読めません");
+						error(path, gfxText(GfxMsg::NotHistory, base));
 						return -1;
 					}
 					ResourceInfo info;
@@ -359,7 +360,7 @@ namespace Gfx::Rg
 					m_out.resources.push_back(info);
 					return static_cast<int32_t>(m_out.resources.size() - 1);
 				}
-				error(path, "リソース '" + name + "' は宣言されていません (アプリが渡すリソースなら $ で始めてください)");
+				error(path, gfxText(GfxMsg::ResourceUndeclared, name));
 				return -1;
 			}
 
@@ -391,7 +392,7 @@ namespace Gfx::Rg
 						const std::string name = p.name + "." + (r.name.empty() ? "out" + std::to_string(oi) : r.name);
 						const std::string path = "passes[" + p.name + "].outputs[" + std::to_string(oi) + "]";
 						if (m_resIndex.count(name)) {
-							error(path + ".name", "未接続の出力のテクスチャ '" + name + "' と同じ名前のリソースがあります。定義名を変えてください");
+							error(path + ".name", gfxText(GfxMsg::OpenOutputName, name));
 							continue;
 						}
 						ResourceDesc d;
@@ -425,7 +426,7 @@ namespace Gfx::Rg
 				const std::string name = neg ? when.substr(1) : when;
 				auto it = m_params.find(name);
 				if (it == m_params.end()) {
-					error(path, "パラメーター '" + name + "' はありません");
+					error(path, gfxText(GfxMsg::ParameterMissing, name));
 					return false;
 				}
 				out = (it->second.value != 0) != neg;
@@ -438,16 +439,16 @@ namespace Gfx::Rg
 					return true;
 				}
 				if (!src.repeat.set) {
-					error(path, "変数 '" + v.var + "' は repeat のあるパスでだけ使えます");
+					error(path, gfxText(GfxMsg::VariableNeedsRepeat, v.var));
 					return false;
 				}
 				if (v.var != src.repeat.var) {
-					error(path, "変数 '" + v.var + "' はありません (repeat の変数は '" + src.repeat.var + "')");
+					error(path, gfxText(GfxMsg::VariableMissing, v.var, src.repeat.var));
 					return false;
 				}
 				const int32_t value = e.iteration + v.add;
 				if (value < 0) {
-					error(path, formatIndexExpr(v) + " が " + std::to_string(e.iteration) + " のとき負になります");
+					error(path, gfxText(GfxMsg::IndexNegative, formatIndexExpr(v), e.iteration));
 					return false;
 				}
 				v = IndexValue::fixed(value);
@@ -460,11 +461,11 @@ namespace Gfx::Rg
 				for (size_t i = 0; i < m_g.passes.size(); ++i) {
 					const PassDesc& p = m_g.passes[i];
 					const uint32_t  pi = static_cast<uint32_t>(i);
-					if (p.name.empty()) { error("passes[" + std::to_string(i) + "]", "名前のないパスがあります"); continue; }
+					if (p.name.empty()) { error("passes[" + std::to_string(i) + "]", gfxText(GfxMsg::PassNoName)); continue; }
 					const std::string basePath = "passes[" + p.name + "]";
-					if (!names.insert(p.name).second) { error(basePath, "同じ名前のパスがすでにあります"); continue; }
+					if (!names.insert(p.name).second) { error(basePath, gfxText(GfxMsg::PassDuplicate)); continue; }
 					if (p.name.find('[') != std::string::npos) {
-						error(basePath, "パスの名前に [ は使えません (繰り返したパスの名前に使います)");
+						error(basePath, gfxText(GfxMsg::PassNameBracket));
 					}
 					m_baseNames.insert(p.name);
 
@@ -478,12 +479,12 @@ namespace Gfx::Rg
 						for (const auto* refs : { &p.inputs, &p.outputs }) {
 							for (const PassResourceRef& r : *refs) {
 								if (r.res.empty() && !canBeUnconnected(r, refs == &p.outputs) && missing.empty()) {
-									missing = (r.name.empty() ? std::string(nameOf(r.as)) : r.name + " (" + nameOf(r.as) + ")");
+									missing = (r.name.empty() ? nameOf(r.as) : r.name + " (" + nameOf(r.as) + ")");
 								}
 							}
 						}
 						if (!missing.empty()) {
-							warning(basePath, missing + " が未接続なので、このパスを飛ばします");
+							warning(basePath, gfxText(GfxMsg::PassSkippedOpen, missing));
 							m_out.skipped.push_back({ p.name, pi, SkippedPass::Reason::Unconnected });
 							continue;
 						}
@@ -505,21 +506,21 @@ namespace Gfx::Rg
 						if (!p.repeat.countParam.empty()) {
 							auto it = m_params.find(p.repeat.countParam);
 							if (it == m_params.end()) {
-								error(basePath + ".repeat.count", "パラメーター '" + p.repeat.countParam + "' はありません");
+								error(basePath + ".repeat.count", gfxText(GfxMsg::ParameterMissing, p.repeat.countParam));
 								continue;
 							}
 							if (it->second.isBool)    {
-								error(basePath + ".repeat.count", "パラメーター '" + p.repeat.countParam + "' は整数ではありません");
+								error(basePath + ".repeat.count", gfxText(GfxMsg::ParameterNotInteger, p.repeat.countParam));
 								continue;
 							}
 							if (it->second.value < 0 || it->second.value > 4096) {
-								error(basePath + ".repeat.count", "繰り返しの数は 0〜4096 です");
+								error(basePath + ".repeat.count", gfxText(GfxMsg::RepeatRange));
 								continue;
 							}
 							count = static_cast<uint32_t>(it->second.value);
 						}
 						if (p.repeat.var.empty()) {
-							error(basePath + ".repeat.var", "変数の名前が空です");
+							error(basePath + ".repeat.var", gfxText(GfxMsg::VariableNoName));
 						}
 						if (count == 0) {
 							m_out.skipped.push_back({ p.name, pi, SkippedPass::Reason::Condition });
@@ -600,15 +601,15 @@ namespace Gfx::Rg
 				const bool sub = !r.mip.all() || !r.slice.all();
 				if (!rd || rd->kind != ResourceKind::Texture || info.isPrev()) {
 					if (sub) {
-						const char* why = !rd || info.imported() ? "インポートしたリソース" : info.isPrev() ? "前フレームの内容" : "バッファ";
-						error(path, std::string(why) + "では mip / slice を指定できません");
+						const std::string why = !rd || info.imported() ? gfxText(GfxMsg::AnImport) : info.isPrev() ? gfxText(GfxMsg::PreviousFrame) : gfxText(GfxMsg::ABuffer);
+						error(path, gfxText(GfxMsg::NoSubresource, why));
 						return false;
 					}
 					out = {};
 					return true;
 				}
 				if (rd->dimension == TextureDimension::Tex3D && !r.slice.all()) {
-					error(path + ".slice", "3D のテクスチャはスライスを指定できません");
+					error(path + ".slice", gfxText(GfxMsg::Tex3DNoSlice));
 					return false;
 				}
 				out.m0 = r.mip.all() ? 0 : static_cast<uint32_t>(r.mip.value);
@@ -616,17 +617,15 @@ namespace Gfx::Rg
 				out.s0 = r.slice.all() ? 0 : static_cast<uint32_t>(r.slice.value);
 				out.sc = r.slice.all() ? info.layers : r.sliceCount;
 				if (out.m0 + out.mc > info.mips) {
-					error(path + ".mip", "mip " + std::to_string(out.m0) + (out.mc > 1 ? "〜" + std::to_string(out.m0 + out.mc - 1) : "")
-					                   + " はありません ('" + r.res + "' の mip は " + std::to_string(info.mips) + " 段)");
+					error(path + ".mip", gfxText(GfxMsg::MipMissing, out.m0, (out.mc > 1 ? "-" + std::to_string(out.m0 + out.mc - 1) : ""), r.res, info.mips));
 					return false;
 				}
 				if (out.s0 + out.sc > info.layers) {
-					error(path + ".slice", "スライス " + std::to_string(out.s0) + (out.sc > 1 ? "〜" + std::to_string(out.s0 + out.sc - 1) : "")
-					                     + " はありません ('" + r.res + "' のスライスは " + std::to_string(info.layers) + " 枚)");
+					error(path + ".slice", gfxText(GfxMsg::SliceMissing, out.s0, (out.sc > 1 ? "-" + std::to_string(out.s0 + out.sc - 1) : ""), r.res, info.layers));
 					return false;
 				}
 				if ((r.as == Access::RTV || r.as == Access::DSV || r.as == Access::DSVRead) && out.mc != 1) {
-					error(path + ".mip", refName(r) + " には mip を 1 つ指定してください ('" + r.res + "' は mip を " + std::to_string(info.mips) + " 段持ちます)");
+					error(path + ".mip", gfxText(GfxMsg::NeedOneMip, refName(r), r.res, info.mips));
 					return false;
 				}
 				return true;
@@ -636,13 +635,13 @@ namespace Gfx::Rg
 			{
 				if (!r.set) { return; }
 				if (!(r.width > 0) || !(r.height > 0)) {
-					error(path, "幅と高さは 0 より大きい値です");
+					error(path, gfxText(GfxMsg::SizePositive));
 				}
 				if (r.x < 0 || r.y < 0) {
-					error(path, "x / y は 0 以上です");
+					error(path, gfxText(GfxMsg::XyNotNegative));
 				}
 				if (r.relative && (r.x + r.width > 1.0001f || r.y + r.height > 1.0001f)) {
-					error(path, "比率で指定するときは、出力の範囲 (0〜1) に収めてください");
+					error(path, gfxText(GfxMsg::RatioInside));
 				}
 			}
 
@@ -655,23 +654,23 @@ namespace Gfx::Rg
 
 				// ---- パイプラインと内容 ----
 				if (p.type != PassType::Copy && p.pipeline.empty()) {
-					error(path + ".pipeline", "パイプラインのアセットがありません");
+					error(path + ".pipeline", gfxText(GfxMsg::PassNoPipeline));
 				}
 				if (p.type == PassType::Copy && !p.pipeline.empty()) {
-					warning(path + ".pipeline", "Copy のパスはパイプラインを使わないので無視します");
+					warning(path + ".pipeline", gfxText(GfxMsg::CopyNoPipeline));
 				}
 				const ContentKind ck = p.content.kind;
 				if (p.type == PassType::Raster && (ck == ContentKind::Dispatch || ck == ContentKind::DispatchIndirect)) {
-					error(path + ".content", "Raster のパスでは dispatch できません");
+					error(path + ".content", gfxText(GfxMsg::RasterNoDispatch));
 				}
 				if (p.type == PassType::Compute && (ck == ContentKind::DrawList || ck == ContentKind::Fullscreen || ck == ContentKind::DrawIndirect)) {
-					error(path + ".content", "Compute のパスでは描画できません (dispatch / dispatchIndirect / custom)");
+					error(path + ".content", gfxText(GfxMsg::ComputeNoDraw));
 				}
 				if (p.type != PassType::Copy && ck == ContentKind::None) {
-					warning(path + ".content", "何も描きません (content がありません)");
+					warning(path + ".content", gfxText(GfxMsg::PassNoContent));
 				}
 				if (p.type == PassType::Copy && ck != ContentKind::None && ck != ContentKind::Custom) {
-					warning(path + ".content", "Copy のパスでは content を使いません");
+					warning(path + ".content", gfxText(GfxMsg::CopyNoContent));
 				}
 				if (ck == ContentKind::DrawIndirect || ck == ContentKind::DispatchIndirect) {
 					auto hasIndirectInput = [&](const std::string& res) {
@@ -679,16 +678,16 @@ namespace Gfx::Rg
 					};
 					const std::string ip = path + ".content." + nameOf(ck);
 					if (p.content.indirect.args.empty()) {
-						error(ip + ".args", "引数のバッファがありません");
+						error(ip + ".args", gfxText(GfxMsg::NoArgumentBuffer));
 					} else if (!hasIndirectInput(p.content.indirect.args)) {
-						error(ip + ".args", "'" + p.content.indirect.args + "' を入力 (inputs) に IndirectArgs で書いてください");
+						error(ip + ".args", gfxText(GfxMsg::NeedIndirectInput, p.content.indirect.args));
 					}
 					if (!p.content.indirect.count.empty() && !hasIndirectInput(p.content.indirect.count)) {
-						error(ip + ".count", "'" + p.content.indirect.count + "' を入力 (inputs) に IndirectArgs で書いてください");
+						error(ip + ".count", gfxText(GfxMsg::NeedIndirectInput, p.content.indirect.count));
 					}
 				}
 				if (p.type != PassType::Raster && (p.viewport.set || p.scissor.set)) {
-					warning(path + ".viewport", "ビューポート / シザーは Raster のパスだけで使います");
+					warning(path + ".viewport", gfxText(GfxMsg::ViewportRasterOnly));
 				}
 				checkRegion(p.viewport, path + ".viewport");
 				checkRegion(p.scissor, path + ".scissor");
@@ -701,14 +700,14 @@ namespace Gfx::Rg
 					if (r.res.empty()) {
 						// 未接続の入力: SRV / UAV だけ (空の記述子をつなぐ)。出力は generatePortResources が書き先を作る
 						if (output || (r.as != Access::SRV && r.as != Access::UAV)) {
-							error(refPath + ".res", output ? std::string(nameOf(r.as)) + " の出力は未接続にできません (リソースをつないでください)"
-							                               : std::string(nameOf(r.as)) + " の入力は未接続にできません (未接続にできるのは SRV / UAV だけです)");
+							error(refPath + ".res", output ? gfxText(GfxMsg::OutputMustConnect, nameOf(r.as))
+							                               : gfxText(GfxMsg::InputMustConnect, nameOf(r.as)));
 							return;
 						}
 						if (p.type == PassType::Copy) {
-							error(refPath + ".as", "Copy のパスでは CopySrc / CopyDst / ResolveSrc / ResolveDst だけを使えます");
+							error(refPath + ".as", gfxText(GfxMsg::CopyAccessOnly));
 						} else if (needsBind(p.type, r.as) && !r.bind.valid()) {
-							error(refPath + ".bind", "bind がありません (シェーダーのどこにつなぐかを { \"param\": 番号, \"offset\": 位置 } で指定してください)");
+							error(refPath + ".bind", gfxText(GfxMsg::BindMissingHelp));
 						}
 						return;
 					}
@@ -721,80 +720,80 @@ namespace Gfx::Rg
 
 					// 入力 / 出力に置ける使い方か
 					if (!output && !isInputAccess(r.as)) {
-						error(refPath + ".as", std::string(nameOf(r.as)) + " は出力 (outputs) に書いてください");
+						error(refPath + ".as", gfxText(GfxMsg::WriteInOutputs, nameOf(r.as)));
 						return;
 					}
 					if (output && !isOutputAccess(r.as)) {
-						error(refPath + ".as", std::string(nameOf(r.as)) + " は入力 (inputs) に書いてください");
+						error(refPath + ".as", gfxText(GfxMsg::WriteInInputs, nameOf(r.as)));
 						return;
 					}
 					if (info.isPrev() && (output || (r.as != Access::SRV && r.as != Access::CopySrc))) {
-						error(refPath + ".res", "前フレームの内容 (@prev) は SRV / CopySrc で読むことだけができます");
+						error(refPath + ".res", gfxText(GfxMsg::PrevReadOnly));
 						return;
 					}
 					// パスの種類と使い方
 					if (p.type == PassType::Copy && !isCopyAccess(r.as)) {
-						error(refPath + ".as", "Copy のパスでは CopySrc / CopyDst / ResolveSrc / ResolveDst だけを使えます");
+						error(refPath + ".as", gfxText(GfxMsg::CopyAccessOnly));
 						return;
 					}
 					if (p.type != PassType::Copy && isCopyAccess(r.as)) {
-						error(refPath + ".as", std::string(nameOf(r.as)) + " は Copy のパスで使います");
+						error(refPath + ".as", gfxText(GfxMsg::CopyPassOnly, nameOf(r.as)));
 						return;
 					}
 					if (p.type == PassType::Compute && (r.as == Access::RTV || r.as == Access::DSV || r.as == Access::DSVRead)) {
-						error(refPath + ".as", "Compute のパスでは RTV / DSV を使えません");
+						error(refPath + ".as", gfxText(GfxMsg::ComputeNoTargets));
 						return;
 					}
 					// リソースの種類とフォーマット
 					if (isBuffer && (r.as == Access::RTV || r.as == Access::DSV || r.as == Access::DSVRead || r.as == Access::ResolveSrc || r.as == Access::ResolveDst)) {
-						error(refPath + ".as", "バッファは " + refName(r) + " に使えません");
+						error(refPath + ".as", gfxText(GfxMsg::BufferNotUsable, refName(r)));
 					}
 					if (isTexture && r.as == Access::IndirectArgs) {
-						error(refPath + ".as", "間接描画の引数にはバッファが必要です");
+						error(refPath + ".as", gfxText(GfxMsg::IndirectNeedsBuffer));
 					}
 					if (isTexture && r.as == Access::RTV && isDepthFormat(rd->format)) {
-						error(refPath + ".as", "深度のフォーマットのテクスチャは RTV に使えません (DSV を使ってください)");
+						error(refPath + ".as", gfxText(GfxMsg::DepthNotRtv));
 					}
 					if (isTexture && (r.as == Access::DSV || r.as == Access::DSVRead) && !isDepthFormat(rd->format)) {
-						error(refPath + ".as", "DSV には深度のフォーマットのテクスチャが必要です");
+						error(refPath + ".as", gfxText(GfxMsg::DsvNeedsDepth));
 					}
 					if (isTexture && (r.as == Access::RTV || r.as == Access::DSV) && rd->dimension == TextureDimension::Tex3D) {
-						error(refPath + ".as", "3D のテクスチャには、当面は RTV / DSV で描けません (UAV を使ってください)");
+						error(refPath + ".as", gfxText(GfxMsg::Tex3DNoTargets));
 					}
 					if (isTexture && r.as == Access::ResolveSrc && rd->sampleCount < 2) {
-						error(refPath + ".as", "ResolveSrc には MSAA (samples > 1) のテクスチャが必要です");
+						error(refPath + ".as", gfxText(GfxMsg::ResolveSrcMsaa));
 					}
 					if (isTexture && r.as == Access::ResolveDst && rd->sampleCount != 1) {
-						error(refPath + ".as", "ResolveDst には MSAA でないテクスチャが必要です");
+						error(refPath + ".as", gfxText(GfxMsg::ResolveDstNoMsaa));
 					}
 					if (r.as == Access::RTV) {
 						hasTarget = true;
 						if (r.rtvIndex >= GFX_MAX_RENDER_TARGETS) {
-							error(refPath + ".as", "RTV の番号は 0〜7 です");
+							error(refPath + ".as", gfxText(GfxMsg::RtvNumber));
 						} else if (!rtvIndices.insert(r.rtvIndex).second) {
-							error(refPath + ".as", refName(r) + " が重なっています");
+							error(refPath + ".as", gfxText(GfxMsg::Overlaps, refName(r)));
 						}
 					}
 					if (r.as == Access::DSV) {
 						hasTarget = true;
-						if (hasDSV) { error(refPath + ".as", "DSV は 1 つのパスに 1 つだけです"); }
+						if (hasDSV) { error(refPath + ".as", gfxText(GfxMsg::OneDsv)); }
 						hasDSV = true;
 					}
 					// load
 					if (output && r.load == LoadOp::Clear && r.as != Access::RTV && r.as != Access::DSV) {
-						error(refPath + ".load", "clear は RTV / DSV だけで使えます");
+						error(refPath + ".load", gfxText(GfxMsg::ClearTargetsOnly));
 					}
 					if (output && r.load == LoadOp::Auto) {   // RTV / DSV の auto は resolveAutoLoad で決まっている
-						error(refPath + ".load", "auto は RTV / DSV だけで使えます");
+						error(refPath + ".load", gfxText(GfxMsg::AutoTargetsOnly));
 					}
 
 					// bind
 					if (needsBind(p.type, r.as)) {
 						if (!r.bind.valid()) {
-							error(refPath + ".bind", "bind がありません (シェーダーのどこにつなぐかを { \"param\": 番号, \"offset\": 位置 } で指定してください)");
+							error(refPath + ".bind", gfxText(GfxMsg::BindMissingHelp));
 						}
 					} else if (r.bind.valid()) {
-						warning(refPath + ".bind", refName(r) + " は bind を使わないので無視します");
+						warning(refPath + ".bind", gfxText(GfxMsg::BindIgnored, refName(r)));
 					}
 
 					// サブリソースの範囲
@@ -817,8 +816,7 @@ namespace Gfx::Rg
 								// 同じサブリソースを同じパスで 2 回使う: UAV を入力と出力に書いた場合だけ許す
 								const bool bothUav = u.uav && uav && (u.write != write);
 								if (!bothUav && (write || u.write || u.uav != uav)) {
-									error(refPath, "リソース '" + r.res + "' の同じサブリソース (mip " + std::to_string(m) + ", スライス " + std::to_string(s)
-									             + ") を同じパスで " + u.first + " と " + refName(r) + " に使っています (読みながら書くことはできません)");
+									error(refPath, gfxText(GfxMsg::SubresourceConflict, r.res, m, s, u.first, refName(r)));
 									return;
 								}
 								u.state = write ? st : (u.write ? u.state : (u.state | st));
@@ -845,7 +843,7 @@ namespace Gfx::Rg
 				}
 
 				if (p.type == PassType::Raster && !hasTarget) {
-					error(path + ".outputs", "Raster のパスには RTV か DSV の出力が必要です");
+					error(path + ".outputs", gfxText(GfxMsg::RasterNeedsTarget));
 				}
 				if (p.keep) {
 					m_roots.insert(ei);
@@ -855,16 +853,16 @@ namespace Gfx::Rg
 				for (size_t i = 0; i < p.constants.size(); ++i) {
 					const ConstantRef& c  = p.constants[i];
 					const std::string  cp = path + ".constants[" + std::to_string(i) + "]";
-					if (p.type == PassType::Copy) { warning(cp, "Copy のパスでは定数を使わないので無視します"); continue; }
+					if (p.type == PassType::Copy) { warning(cp, gfxText(GfxMsg::CopyNoConstants)); continue; }
 					if (c.source.empty()) {
-						error(cp + ".source", "定数の出どころがありません (\"frame\" などの名前か \"inline\")");
+						error(cp + ".source", gfxText(GfxMsg::ConstantNoSource));
 					}
-					if (!c.bind.valid())  { error(cp + ".bind", "bind がありません"); }
+					if (!c.bind.valid())  { error(cp + ".bind", gfxText(GfxMsg::BindMissing)); }
 					if (c.source == "inline" && c.values.empty()) {
-						error(cp + ".values", "inline の定数には values が必要です");
+						error(cp + ".values", gfxText(GfxMsg::InlineNeedsValues));
 					}
 					if (c.source != "inline" && !c.values.empty()) {
-						warning(cp + ".values", "inline ではないので values は使いません");
+						warning(cp + ".values", gfxText(GfxMsg::ValuesNotUsed));
 					}
 				}
 
@@ -916,8 +914,7 @@ namespace Gfx::Rg
 					const bool sameUav = !it.constant && !first.constant && it.kind == GfxDescriptorRangeType::UAV
 					                  && first.kind == GfxDescriptorRangeType::UAV && it.res == first.res;
 					if (!sameUav) {
-						error(it.path, "bind (param " + std::to_string(it.bind.param) + ", offset " + std::to_string(it.bind.offset)
-						             + ") は " + first.path + " と重なっています");
+						error(it.path, gfxText(GfxMsg::BindOverlap, it.bind.param, it.bind.offset, first.path));
 					}
 				}
 
@@ -927,13 +924,13 @@ namespace Gfx::Rg
 				}
 				const GfxBindingLayoutDesc* layout = m_opt.bindingLayout(p.pipeline);
 				if (!layout) {
-					warning(path + ".pipeline", "バインディングレイアウトが分からないので、bind を確かめていません");
+					warning(path + ".pipeline", gfxText(GfxMsg::BindNotChecked));
 					return;
 				}
 				for (const auto& it : items) {
 					const uint32_t param = static_cast<uint32_t>(it.bind.param);
 					if (param >= layout->numParameters || param >= GFX_MAX_ROOT_PARAMETERS) {
-						error(it.path, "param " + std::to_string(param) + " はありません (パラメーターは " + std::to_string(layout->numParameters) + " 個)");
+						error(it.path, gfxText(GfxMsg::ParamMissing, param, layout->numParameters));
 						continue;
 					}
 					const GfxRootParameter& rp = layout->parameters[param];
@@ -944,22 +941,19 @@ namespace Gfx::Rg
 						GfxDescriptorRangeType t = GfxDescriptorRangeType::SRV;
 						uint64_t size = 0;
 						if (!tableTypeAt(*layout, rp, it.bind.offset, t, size)) {
-							error(it.path, "offset " + std::to_string(it.bind.offset) + " は param " + std::to_string(param)
-							             + " のテーブルの範囲外です (大きさ " + std::to_string(size) + ")");
+							error(it.path, gfxText(GfxMsg::OffsetOutsideTable, it.bind.offset, param, size));
 						} else if (t != it.kind) {
-							error(it.path, "param " + std::to_string(param) + " のテーブルの offset " + std::to_string(it.bind.offset)
-							             + " は " + rangeTypeName(t) + " です (" + want + " が必要です)");
+							error(it.path, gfxText(GfxMsg::TableTypeMismatch, param, it.bind.offset, rangeTypeName(t), want));
 						}
 						break;
 					}
 					case GfxRootParameterType::Constants32Bit:
 						if (!it.constant) {
-							error(it.path, "param " + std::to_string(param) + " はルート定数です (" + want + " はつなげません)");
+							error(it.path, gfxText(GfxMsg::ParamIsConstants, param, want));
 						} else if (it.c && it.c->source != "inline") {
-							error(it.path, "ルート定数には inline の値だけを置けます (定数バッファはルート CBV かテーブルにつないでください)");
+							error(it.path, gfxText(GfxMsg::RootConstantInlineOnly));
 						} else if (it.c && it.bind.offset + it.c->values.size() > rp.num32BitValues) {
-							error(it.path, "値が " + std::to_string(it.c->values.size()) + " 個で、ルート定数 (" + std::to_string(rp.num32BitValues)
-							             + " 個) の offset " + std::to_string(it.bind.offset) + " からは入りません");
+							error(it.path, gfxText(GfxMsg::RootConstantTooMany, it.c->values.size(), rp.num32BitValues, it.bind.offset));
 						}
 						break;
 					case GfxRootParameterType::CBV:
@@ -970,12 +964,12 @@ namespace Gfx::Rg
 						                               : rp.parameterType == GfxRootParameterType::SRV ? GfxDescriptorRangeType::SRV
 						                               :                                                  GfxDescriptorRangeType::UAV;
 						if (t != it.kind) {
-							error(it.path, "param " + std::to_string(param) + " はルートの " + rangeTypeName(t) + " です (" + want + " が必要です)");
+							error(it.path, gfxText(GfxMsg::RootTypeMismatch, param, rangeTypeName(t), want));
 						} else if (!it.constant && it.texture) {
-							error(it.path, "ルートの SRV / UAV にはバッファだけをつなげます (テクスチャはテーブルにつないでください)");
+							error(it.path, gfxText(GfxMsg::RootBufferOnly));
 						}
 						if (it.bind.offset != 0) {
-							warning(it.path, "ルートのディスクリプタでは offset を使いません");
+							warning(it.path, gfxText(GfxMsg::RootNoOffset));
 						}
 						break;
 					}
@@ -1016,11 +1010,11 @@ namespace Gfx::Rg
 									addEdge(static_cast<uint32_t>(writer), ei, true);
 								} else if (!info.imported() && reported.insert({ ei, ri }).second) {
 									const std::string where = info.mips * info.layers > 1
-										? " (mip " + std::to_string(sub % info.mips) + ", スライス " + std::to_string(sub / info.mips) + ")" : "";
+										? gfxText(GfxMsg::SubresourceAt, sub % info.mips, sub / info.mips) : "";
 									if (u.write) {
-										warning(u.path + ".load", "'" + info.name + "'" + where + " はまだどのパスも書いていないので、load しても中身は不定です (clear か dontCare にしてください)");
+										warning(u.path + ".load", gfxText(GfxMsg::LoadUndefined, info.name, where));
 									} else {
-										error(u.path, "'" + info.name + "'" + where + " はどのパスも書いていないのに読んでいます (" + m_passes[ei].name + " より前に書くパスが必要です)");
+										error(u.path, gfxText(GfxMsg::ReadBeforeWrite, info.name, where, m_passes[ei].name));
 									}
 								}
 							}
@@ -1052,14 +1046,14 @@ namespace Gfx::Rg
 						} else if (auto bt = m_byBase.find(p.after[i]); bt != m_byBase.end()) {
 							targets = bt->second;
 						} else if (m_baseNames.count(p.after[i])) {
-							warning(ap, "パス '" + p.after[i] + "' は実行しない (無効 / 条件が偽) ので無視します");
+							warning(ap, gfxText(GfxMsg::AfterDisabled, p.after[i]));
 							continue;
 						} else {
-							error(ap, "パス '" + p.after[i] + "' はありません");
+							error(ap, gfxText(GfxMsg::PassMissing, p.after[i]));
 							continue;
 						}
 						for (uint32_t t : targets) {
-							if (t == ei) { error(ap, "自分自身のあとには実行できません"); continue; }
+							if (t == ei) { error(ap, gfxText(GfxMsg::AfterItself)); continue; }
 							addEdge(t, ei, false);
 						}
 					}
@@ -1103,7 +1097,7 @@ namespace Gfx::Rg
 					}
 				}
 				if (m_roots.empty() && !m_passes.empty()) {
-					warning("passes", "グラフの結果 ($ で始まるリソースへの出力、または keep のパス) がないので、すべてのパスを除きました");
+					warning("passes", gfxText(GfxMsg::NoResult));
 				}
 			}
 
@@ -1146,7 +1140,7 @@ namespace Gfx::Rg
 							names += (names.empty() ? "" : ", ") + m_passes[e].name;
 						}
 					}
-					error("passes", "パスの依存が循環しています (" + names + ")。after の指定を確認してください");
+					error("passes", gfxText(GfxMsg::PassCycle, names));
 					return false;
 				}
 				return true;
@@ -1250,12 +1244,12 @@ namespace Gfx::Rg
 					}
 					const bool generated = info.descIndex >= static_cast<int32_t>(m_g.resources.size());
 					if (!info.used() && info.descIndex >= 0 && !info.isPrev() && !generated) {
-						warning("resources." + info.name, "使われていません (除いたパスだけが使っている場合も含む)");
+						warning("resources." + info.name, gfxText(GfxMsg::ResourceUnused));
 					}
 					if (info.isPrev() && info.used()) {
 						const ResourceInfo& base = m_out.resources[static_cast<size_t>(info.historyOf)];
 						if (!base.written) {
-							warning("resources." + base.name, "前フレームの内容 (" + info.name + ") を読みますが、このフレームでどのパスも '" + base.name + "' を書いていません");
+							warning("resources." + base.name, gfxText(GfxMsg::PrevNeverWritten, info.name, base.name));
 						}
 					}
 				}

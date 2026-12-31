@@ -36,6 +36,7 @@ add_library(gfx_dx12 SHARED
 
 target_link_libraries(gfx_dx12 PRIVATE
     gfx_abi
+    gfx_schema
     gfx_options
     d3d12
     dxgi

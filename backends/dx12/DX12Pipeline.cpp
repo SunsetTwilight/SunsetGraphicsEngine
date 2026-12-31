@@ -365,14 +365,14 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildGraphicsPSO(
 		}
 		const DX12ShadRes* sh = dev->getShadRes(h.id);
 		if (!sh || sh->bytecode.empty()) {
-			reportPipelineError(dev, desc.debugName, std::string(stage) + " のシェーダーハンドルが無効です");
+			reportPipelineError(dev, desc.debugName, gfxText(GfxMsg::StageInvalid, stage));
 			return false;
 		}
 		out = { sh->bytecode.data(), sh->bytecode.size() };
 		return true;
 	};
 	if (!desc.vs.valid()) {
-		reportPipelineError(dev, desc.debugName, "VS は必須です");
+		reportPipelineError(dev, desc.debugName, gfxText(GfxMsg::VsRequired));
 		return nullptr;
 	}
 	if (!setShader(desc.vs, psoDesc.VS, "VS") || !setShader(desc.ps, psoDesc.PS, "PS")
@@ -471,7 +471,7 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildGraphicsPSO(
 
 	ComPtr<ID3D12PipelineState> pso;
 	if (FAILED(dev->device()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)))) {
-		reportPipelineError(dev, desc.debugName, "CreateGraphicsPipelineState に失敗しました (シェーダーのシグネチャ / フォーマット / ステートの組み合わせを確認してください)");
+		reportPipelineError(dev, desc.debugName, gfxText(GfxMsg::GraphicsPsoFailed));
 		return nullptr;
 	}
 	setDebugName(pso.Get(), desc.debugName);

@@ -164,6 +164,11 @@ static void destroySwapChain(GfxWindow* w)
 // ============================================================
 extern "C" {
 
+GFX_CORE_API void gfxCoreSetTextMode(uint32_t mode)
+{
+	gfxSetTextMode(static_cast<GfxTextMode>(mode));
+}
+
 GFX_CORE_API void gfxCoreGetABIInfo(GfxABIInfo* out)
 {
 	if (out) {
@@ -223,7 +228,7 @@ GFX_CORE_API bool gfxEngineInit(GfxEngine* engine, const GfxDeviceConfig* config
 	}
 
 	if (!loadPlugin(engine, api)) {
-		std::cerr << "[Engine] " << engine->lastError << "\n";
+		std::cerr << "[Engine] " << gfxTextPlain(engine->lastError) << "\n";
 		unloadPlugin(engine);
 		return false;
 	}
@@ -296,7 +301,7 @@ GFX_CORE_API bool gfxEngineSwitchAPI(GfxEngine* engine, GraphicsAPI newApi,
 
 	auto fail = [engine](const char* what) {
 		engine->lastError = std::string("switchAPI failed: ") + what + " " + engine->loader.lastError();
-		std::cerr << "[Engine] " << engine->lastError << "\n";
+		std::cerr << "[Engine] " << gfxTextPlain(engine->lastError) << "\n";
 		unloadPlugin(engine);
 		engine->initialized = false;
 		return false;
@@ -336,7 +341,7 @@ GFX_CORE_API GfxWindow* gfxEngineCreateWindow(GfxEngine* engine, const GfxSwapCh
 	ISwapChain* sc = engine->plugin->createSwapChain(*desc);
 	if (!sc) {
 		engine->lastError = std::string("createSwapChain failed (") + name + ")";
-		std::cerr << "[Engine] " << engine->lastError << "\n";
+		std::cerr << "[Engine] " << gfxTextPlain(engine->lastError) << "\n";
 		return nullptr;
 	}
 

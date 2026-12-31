@@ -16,5 +16,5 @@ target_link_libraries(gfx_schema INTERFACE gfx_abi)
 
 if(GFX_INSTALL)
     install(TARGETS gfx_schema EXPORT SunsetGraphicsEngineTargets)
-    install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" FILES_MATCHING PATTERN "*.h")
+    install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" FILES_MATCHING PATTERN "*.h" PATTERN "*.def")
 endif()

@@ -74,7 +74,7 @@ public:
 	{
 		const std::filesystem::path path = resolve(file);
 		if (path.empty()) {
-			m_lastError = "シェーダーファイルが見つかりません: " + pathString(file);
+			m_lastError = gfxText(GfxMsg::ShaderNotFound, pathString(file));
 			return {};
 		}
 		const std::string key = makeKey(path, stage, opts);
@@ -93,13 +93,13 @@ public:
 		const Snapshot before = snapshot(*entry);
 		std::string source;
 		if (!readFile(path, source)) {
-			m_lastError = "シェーダーファイルを読めません: " + pathString(path);
+			m_lastError = gfxText(GfxMsg::ShaderUnreadable, pathString(path));
 			return {};
 		}
 		CompileArgs args(*entry, source);
 		entry->handle = m_engine.compileShader(args.desc);
 		if (!entry->handle.valid()) {
-			m_lastError = "シェーダーのコンパイルに失敗しました: " + pathString(path);
+			m_lastError = gfxText(GfxMsg::ShaderFailed, pathString(path));
 			return {};
 		}
 		refreshWatches(*entry, before);
@@ -367,7 +367,7 @@ private:
 		if (ok) {
 			refreshWatches(e, before);   // #include が増減していることがある
 		} else {
-			m_lastError = "シェーダーを作り直せませんでした (元のまま): " + pathString(e.path);
+			m_lastError = gfxText(GfxMsg::ShaderKept, pathString(e.path));
 		}
 		if (m_onReload) {
 			m_onReload(e.handle, pathString(e.path), ok);

@@ -76,6 +76,7 @@ inline bool operator==(const GfxABIInfo& a, const GfxABIInfo& b)
 using PFN_GFX_CreateBackend  = IBackendPlugin* (*)();
 using PFN_GFX_DestroyBackend = void (*)(IBackendPlugin*);
 using PFN_GFX_GetABIInfo     = void (*)(GfxABIInfo*);
+using PFN_GFX_SetTextMode    = void (*)(uint32_t mode);   // GFX_SetTextMode。なくてもよい (値は GfxTextMode)
 
 #define GFX_PLUGIN_EXPORT_FUNCTIONS(DeviceClass)                        \
 	extern "C" GFX_EXPORT void GFX_GetABIInfo(GfxABIInfo* out) {        \

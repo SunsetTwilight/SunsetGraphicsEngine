@@ -26,7 +26,7 @@ bool DX12DeviceImpl::updateShader(ShaderHandle h, const GfxShaderDesc* desc)
 
 	if (desc->stage != it->second.stage) {
 		emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_SHADER_COMPILE,
-			"updateShader: シェーダーのステージは変えられません");
+			("updateShader: " + gfxText(GfxMsg::StageFixed)).c_str());
 		return false;
 	}
 
@@ -65,8 +65,7 @@ bool DX12DeviceImpl::updateShader(ShaderHandle h, const GfxShaderDesc* desc)
 		if (!pso) {
 			std::swap(it->second, next);   // 元に戻す
 			emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_SHADER_COMPILE,
-				(std::string("updateShader: 新しいシェーダーでパイプラインを作れないので、元のシェーダーのままにします (")
-				 + (desc->sourceName ? desc->sourceName : "unnamed") + ")").c_str());
+				("updateShader: " + gfxText(GfxMsg::ShaderKeptPipeline, (desc->sourceName ? desc->sourceName : "unnamed"))).c_str());
 			return false;
 		}
 		rebuilt.emplace_back(impl, std::move(pso));
@@ -116,7 +115,7 @@ bool DX12DeviceImpl::updateGraphicsPipeline(PipelineHandle h, const GfxGraphicsP
 	}
 	auto layoutIt = m_bindingLayouts.find(d.bindingLayout.id);
 	if (layoutIt == m_bindingLayouts.end()) {
-		emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, "updateGraphicsPipeline: bindingLayout が無効です");
+		emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, ("updateGraphicsPipeline: " + gfxText(GfxMsg::LayoutInvalid)).c_str());
 		return false;
 	}
 	for (auto& e : d.inputLayout.elements) {
@@ -147,7 +146,7 @@ bool DX12DeviceImpl::updateComputePipeline(PipelineHandle h, const GfxComputePip
 	}
 	auto layoutIt = m_bindingLayouts.find(d.bindingLayout.id);
 	if (layoutIt == m_bindingLayouts.end()) {
-		emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, "updateComputePipeline: bindingLayout が無効です");
+		emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, ("updateComputePipeline: " + gfxText(GfxMsg::LayoutInvalid)).c_str());
 		return false;
 	}
 	if (!d.debugName) {

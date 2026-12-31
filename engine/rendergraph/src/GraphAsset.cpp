@@ -40,19 +40,19 @@ namespace Gfx::Rg
 		{
 			std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
 			if (!f) {
-				if (error) { *error = "書き込めません: " + tmp.string(); }
+				if (error) { *error = gfxText(GfxMsg::FileNotWritable, tmp.string()); }
 				return false;
 			}
 			f << text;
 			if (!f.good()) {
-				if (error) { *error = "書き込みに失敗しました: " + tmp.string(); }
+				if (error) { *error = gfxText(GfxMsg::FileWriteFailed, tmp.string()); }
 				return false;
 			}
 		}
 		std::filesystem::rename(tmp, path, ec);   // 既存のファイルは置き換える
 		if (ec) {
 			std::filesystem::remove(tmp, ec);
-			if (error) { *error = "置き換えに失敗しました: " + path.string(); }
+			if (error) { *error = gfxText(GfxMsg::FileReplaceFailed, path.string()); }
 			return false;
 		}
 		return true;
@@ -65,14 +65,14 @@ namespace Gfx::Rg
 	{
 	}
 
-	bool GraphAsset::apply(GraphDesc desc, const CompileOptions& options, const char* what)
+	bool GraphAsset::apply(GraphDesc desc, const CompileOptions& options, const std::string& what)
 	{
 		CompiledGraph compiled = compile(desc, options);
 		for (const auto& d : compiled.diagnostics) {
 			m_messages.push_back(std::string(d.severity == Diagnostic::Severity::Error ? "error: " : "warning: ") + d.text());
 		}
 		if (!compiled.ok) {
-			m_messages.push_back(std::string(what) + ": コンパイルのエラーがあるので、前のグラフのままにします");
+			m_messages.push_back(what + ": " + gfxText(GfxMsg::GraphKeptCompile));
 			m_lastFailed = true;
 			return false;
 		}
@@ -91,7 +91,7 @@ namespace Gfx::Rg
 
 		std::string text;
 		if (!readTextFile(m_watch.path(), text)) {
-			m_messages.push_back("error: グラフのファイルを読めません: " + m_watch.path().string());
+			m_messages.push_back("error: " + gfxText(GfxMsg::GraphUnreadable, m_watch.path().string()));
 			m_lastFailed = true;
 			return false;
 		}
@@ -101,11 +101,11 @@ namespace Gfx::Rg
 		for (const auto& e : diag.errors)   { m_messages.push_back("error: " + e); }
 		for (const auto& w : diag.warnings) { m_messages.push_back("warning: " + w); }
 		if (!ok) {
-			m_messages.push_back("JSON のエラーがあるので、前のグラフのままにします");
+			m_messages.push_back(gfxText(GfxMsg::GraphKeptJson));
 			m_lastFailed = true;
 			return false;
 		}
-		return apply(std::move(desc), options, "読み込み");
+		return apply(std::move(desc), options, gfxText(GfxMsg::WhatLoad));
 	}
 
 	bool GraphAsset::poll(const CompileOptions& options)
@@ -128,14 +128,14 @@ namespace Gfx::Rg
 		if (!m_valid) {
 			return false;
 		}
-		return apply(m_desc, options, "コンパイルし直し");
+		return apply(m_desc, options, gfxText(GfxMsg::WhatRecompile));
 	}
 
 	bool GraphAsset::set(GraphDesc desc, const CompileOptions& options)
 	{
 		m_messages.clear();
 		m_lastFailed = false;
-		return apply(std::move(desc), options, "編集");
+		return apply(std::move(desc), options, gfxText(GfxMsg::WhatEdit));
 	}
 
 	bool GraphAsset::save()
@@ -148,7 +148,7 @@ namespace Gfx::Rg
 		m_messages.clear();
 		m_lastFailed = false;
 		if (!m_valid) {
-			m_messages.push_back("error: 保存するグラフがありません");
+			m_messages.push_back("error: " + gfxText(GfxMsg::NoGraphToSave));
 			m_lastFailed = true;
 			return false;
 		}

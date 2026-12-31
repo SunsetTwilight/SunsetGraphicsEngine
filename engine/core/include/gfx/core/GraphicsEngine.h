@@ -13,6 +13,7 @@
 
 #include "gfx/abi/GfxBackendABI.h"
 #include "gfx/core/CoreAPI.h"
+#include "gfx/schema/GfxText.h"
 #include <algorithm>
 #include <functional>
 #include <initializer_list>
@@ -150,6 +151,13 @@ public:
 	//  デバイス初期化 / 終了
 	// -------------------------------------------------------
 	void addPluginSearchPath(const std::string& dir) { gfxEngineAddPluginSearchPath(m_engine, dir.c_str()); }
+
+	// メッセージの言語 (gfx/schema/GfxText.h)。アプリの中と DLL の両方に効く。init の前に呼ぶ
+	static void setTextMode(GfxTextMode mode)
+	{
+		gfxSetTextMode(mode);
+		gfxCoreSetTextMode(static_cast<uint32_t>(mode));
+	}
 
 	// アプリをビルドしたヘッダーと本体 DLL の ABI が一致しない場合は false を返す
 	bool init(const DeviceConfig& cfg)

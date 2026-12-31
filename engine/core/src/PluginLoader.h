@@ -5,6 +5,7 @@
 // ============================================================
 
 #include "gfx/abi/GfxBackendABI.h"
+#include "gfx/schema/GfxText.h"
 #include <string>
 #include <stdexcept>
 #include <iostream>
@@ -70,7 +71,7 @@ public:
 #endif
 
 		if (!m_pfnCreate || !m_pfnDestroy) {
-			m_lastError = path + ": GFX_CreateBackend / GFX_DestroyBackend が見つかりません";
+			m_lastError = path + ": " + gfxText(GfxMsg::PluginNoEntry);
 			unload();
 			return false;
 		}
@@ -88,14 +89,19 @@ public:
 			if (pfnInfo) { pfnInfo(&dllInfo); }
 			const GfxABIInfo hostInfo = gfxCurrentABIInfo();
 			if (!pfnInfo || !(dllInfo == hostInfo)) {
-				m_lastError = path + ": ABI が一致しません (DLL abi="
-							+ std::to_string(dllInfo.abiVersion) + ", host abi="
-							+ std::to_string(hostInfo.abiVersion)
-							+ ")。エンジンと同じヘッダでビルドし直してください";
+				m_lastError = path + ": " + gfxText(GfxMsg::PluginAbiMismatch, dllInfo.abiVersion, hostInfo.abiVersion);
 				unload();
 				return false;
 			}
 		}
+
+		// メッセージの言語 (対応していない DLL もある)
+#if defined(_WIN32)
+		auto pfnText = reinterpret_cast<PFN_GFX_SetTextMode>(GetProcAddress(m_handle, "GFX_SetTextMode"));
+#else
+		auto pfnText = reinterpret_cast<PFN_GFX_SetTextMode>(dlsym(m_handle, "GFX_SetTextMode"));
+#endif
+		if (pfnText) { pfnText(static_cast<uint32_t>(GfxTextDetail::g_mode.load())); }
 
 		m_dllName = path;
 		std::cout << "[PluginLoader] Loaded: " << path << "\n";

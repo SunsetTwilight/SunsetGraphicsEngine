@@ -2,6 +2,7 @@
 //  engine/rendergraph/src/Executor.cpp
 // ============================================================
 #include "gfx/rendergraph/Executor.h"
+#include "gfx/schema/GfxText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -360,7 +361,7 @@ namespace Gfx::Rg
 		{
 			if (!r.isTexture()) {
 				const ViewHandle v = bufferView(r, uav);
-				if (!v.valid()) { why = "バッファのビューを作れません"; return false; }
+				if (!v.valid()) { why = gfxText(GfxMsg::BufferViewFailed); return false; }
 				out = gfxView(v);
 				return true;
 			}
@@ -371,11 +372,11 @@ namespace Gfx::Rg
 			if (r.imported) {
 				if (plain && !uav && r.imp.renderTarget) { out = gfxSRV(r.imp.renderTarget->asTexture()); return true; }
 				if (plain && !uav && r.imp.depthStencil) { out = gfxSRV(r.imp.depthStencil->asTexture()); return true; }
-				if (!r.imp.texture.valid()) { why = "SRV / UAV には ImportedResource::texture が必要です"; return false; }
+				if (!r.imp.texture.valid()) { why = gfxText(GfxMsg::ImportNeedsTexture); return false; }
 				if (plain) { out = uav ? gfxUAV(r.imp.texture) : gfxSRV(r.imp.texture); return true; }
 				ViewKey k{ uav ? GfxViewType::UAV : GfxViewType::SRV, GfxViewDimension::Texture2D, g.m0, g.mc, g.s0, g.sc, ref.viewFormat, false };
 				const ViewHandle v = createTextureView(gfxRef(r.imp.texture), k, ref.res.c_str());
-				if (!v.valid()) { why = "ビューを作れません"; return false; }
+				if (!v.valid()) { why = gfxText(GfxMsg::ViewFailed); return false; }
 				frameViews.push_back(v);
 				out = gfxView(v);
 				return true;
@@ -384,7 +385,7 @@ namespace Gfx::Rg
 			const GfxViewType type = uav ? GfxViewType::UAV : GfxViewType::SRV;
 			ViewKey k{ type, viewDimension(r.desc, type, g, layers), g.m0, g.mc, g.s0, g.sc, ref.viewFormat, false };
 			const ViewHandle v = textureView(*r.tex, k);
-			if (!v.valid()) { why = "ビューを作れません"; return false; }
+			if (!v.valid()) { why = gfxText(GfxMsg::ViewFailed); return false; }
 			out = gfxView(v);
 			return true;
 		}
@@ -415,18 +416,17 @@ namespace Gfx::Rg
 	{
 		bool ok = true;
 		if (!c.ok) {
-			self.error("コンパイルのエラーがあるグラフは実行できません");
+			self.error(gfxText(GfxMsg::GraphHasErrors));
 			return false;
 		}
 		if (in.width == 0 || in.height == 0) {
-			self.error("FrameInputs の width / height が 0 です");
+			self.error(gfxText(GfxMsg::FrameSizeZero));
 			return false;
 		}
 		for (const auto& p : c.passes) {
 			for (const auto& b : p.barriers) {
 				if (b.subresource != GFX_ALL_SUBRESOURCES) {
-					self.error("passes[" + p.name + "]: '" + c.resources[b.resource].name
-					           + "' はサブリソースごとに状態が変わります。今の実行はサブリソース単位のバリアに対応していません");
+					self.error("passes[" + p.name + "]: " + gfxText(GfxMsg::SubresourceBarrier, c.resources[b.resource].name));
 					ok = false;
 				}
 			}
@@ -443,14 +443,14 @@ namespace Gfx::Rg
 				continue;
 			}
 			if (info.isPrev() || (r.desc && r.desc->history)) {
-				self.error("resources." + info.name + ": history / @prev は今の実行では使えません");
+				self.error("resources." + info.name + ": " + gfxText(GfxMsg::HistoryNotSupported));
 				ok = false;
 				continue;
 			}
 			if (r.imported) {
 				auto it = in.imports.find(info.name);
 				if (it == in.imports.end()) {
-					self.error("resources." + info.name + ": アプリが渡していません (FrameInputs::imports)");
+					self.error("resources." + info.name + ": " + gfxText(GfxMsg::ImportNotGiven));
 					ok = false;
 					continue;
 				}
@@ -470,7 +470,7 @@ namespace Gfx::Rg
 				} else if (r.imp.buffer.valid())   {
 					r.ref = gfxRef(r.imp.buffer);
 				} else {
-					self.error("resources." + info.name + ": ImportedResource が空です");
+					self.error("resources." + info.name + ": " + gfxText(GfxMsg::ImportEmpty));
 					ok = false;
 				}
 				continue;
@@ -481,7 +481,7 @@ namespace Gfx::Rg
 			const ResourceDesc& rd = *r.desc;
 			if (rd.kind == ResourceKind::Buffer) {
 				r.buf = acquireBuffer(rd.byteSize);
-				if (!r.buf) { self.error("resources." + info.name + ": バッファを作れません"); ok = false; continue; }
+				if (!r.buf) { self.error("resources." + info.name + ": " + gfxText(GfxMsg::BufferFailed)); ok = false; continue; }
 				r.ref = gfxRef(r.buf->handle);
 				continue;
 			}
@@ -529,7 +529,7 @@ namespace Gfx::Rg
 			}
 			r.tex = acquireTexture(k, info.name);
 			if (!r.tex) {
-				self.error("resources." + info.name + ": テクスチャを作れません (詳しくはデバッグメッセージ)");
+				self.error("resources." + info.name + ": " + gfxText(GfxMsg::TextureFailed));
 				ok = false;
 				continue;
 			}
@@ -563,7 +563,7 @@ namespace Gfx::Rg
 		std::sort(rtvs.begin(), rtvs.end(), [](const Target& a, const Target& b) { return a.ref->rtvIndex < b.ref->rtvIndex; });
 		for (size_t i = 0; i < rtvs.size(); ++i) {
 			if (rtvs[i].ref->rtvIndex != i) {
-				self.error("passes[" + pass.name + "]: RTV の番号は 0 から順に使ってください (今の実行の制限)");
+				self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::RtvInOrder));
 				return false;
 			}
 		}
@@ -581,13 +581,13 @@ namespace Gfx::Rg
 			// アプリが IRenderTarget / IDepthStencil で渡した出力 (バックバッファなど) だけのとき。
 			// グラフのテクスチャと混ぜるとき (バックバッファ + グラフの深度など) は、下でビューを作って使う
 			if (dsv.ref && dsv.ref->as == Access::DSVRead) {
-				self.error("passes[" + pass.name + "]: IDepthStencil で渡した深度は DSVRead に使えません (ImportedResource::texture で渡してください)");
+				self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::LegacyDepthRead));
 				return false;
 			}
 			std::vector<IRenderTarget*> rts;
 			for (const auto& t : rtvs) {
 				if (!t.r->imp.renderTarget) {
-					self.error("passes[" + pass.name + "]: '" + t.ref->res + "' は IRenderTarget ではありません");
+					self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::NotRenderTarget, t.ref->res));
 					return false;
 				}
 				rts.push_back(t.r->imp.renderTarget);
@@ -596,7 +596,7 @@ namespace Gfx::Rg
 			IDepthStencil* ds = nullptr;
 			if (dsv.r) {
 				if (!dsv.r->imp.depthStencil) {
-					self.error("passes[" + pass.name + "]: '" + dsv.ref->res + "' は IDepthStencil ではありません");
+					self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::NotDepthStencil, dsv.ref->res));
 					return false;
 				}
 				ds = dsv.r->imp.depthStencil;
@@ -629,7 +629,7 @@ namespace Gfx::Rg
 			if (legacy(t.r)) {
 				const bool color = r.imp.renderTarget != nullptr;
 				if (color != (type == GfxViewType::RTV)) {
-					self.error("passes[" + pass.name + "]: '" + t.ref->res + "' は " + (color ? "IRenderTarget なので深度には使えません" : "IDepthStencil なので色の出力には使えません"));
+					self.error("passes[" + pass.name + "]: " + (color ? gfxText(GfxMsg::TargetAsDepth, t.ref->res) : gfxText(GfxMsg::DepthAsTarget, t.ref->res)));
 					return {};
 				}
 				fmt = t.ref->viewFormat != GfxFormat::Unknown ? t.ref->viewFormat
@@ -642,7 +642,7 @@ namespace Gfx::Rg
 			}
 			if (r.imported) {
 				if (!r.imp.texture.valid() || t.ref->viewFormat == GfxFormat::Unknown) {
-					self.error("passes[" + pass.name + "]: '" + t.ref->res + "' を出力にするには ImportedResource::texture と、参照の format が必要です");
+					self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::ImportOutputNeeds, t.ref->res));
 					return {};
 				}
 				fmt = t.ref->viewFormat;
@@ -662,7 +662,7 @@ namespace Gfx::Rg
 			GfxFormat fmt = GfxFormat::Unknown;
 			const ViewHandle v = makeView(t, GfxViewType::RTV, false, fmt);
 			if (!v.valid()) {
-				self.error("passes[" + pass.name + "]: '" + t.ref->res + "' の RTV を作れません");
+				self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::RtvFailed, t.ref->res));
 				return false;
 			}
 			rtvViews.push_back(v);
@@ -674,7 +674,7 @@ namespace Gfx::Rg
 			GfxFormat fmt = GfxFormat::Unknown;
 			dsvView = makeView(dsv, GfxViewType::DSV, dsv.ref->as == Access::DSVRead, fmt);
 			if (!dsvView.valid()) {
-				self.error("passes[" + pass.name + "]: '" + dsv.ref->res + "' の DSV を作れません");
+				self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::DsvFailed, dsv.ref->res));
 				return false;
 			}
 			targets.dsvFormat = fmt;
@@ -686,8 +686,7 @@ namespace Gfx::Rg
 			};
 			if (!rtvs.empty() && !(rtvs[0].r->imported && !legacy(rtvs[0].r)) && !(dsv.r->imported && !legacy(dsv.r))) {
 				if (const auto a = sizeOf(rtvs[0]), b = sizeOf(dsv); a != b) {
-					self.error("passes[" + pass.name + "]: 色の出力 '" + rtvs[0].ref->res + "' (" + std::to_string(a.first) + "x" + std::to_string(a.second)
-					           + ") と深度 '" + dsv.ref->res + "' (" + std::to_string(b.first) + "x" + std::to_string(b.second) + ") の大きさが違います");
+					self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::TargetSizeMismatch, rtvs[0].ref->res, a.first, a.second, dsv.ref->res, b.first, b.second));
 					return false;
 				}
 			}
@@ -731,7 +730,7 @@ namespace Gfx::Rg
 			std::vector<GfxDescriptor> d;
 			for (auto t : info.types) {
 				if (t == GfxDescriptorRangeType::Sampler) {
-					self.error(where + ": param " + std::to_string(param) + " は Sampler のテーブルです。今の実行では静的サンプラーを使ってください");
+					self.error(where + ": " + gfxText(GfxMsg::SamplerTable, param));
 					return nullptr;
 				}
 				d.push_back(nullDescriptor(t));
@@ -745,7 +744,7 @@ namespace Gfx::Rg
 			auto* t = table(b.param);
 			if (!t) { return; }
 			if (b.offset >= t->size()) {
-				if (b.offset >= 1024) { self.error(path + ": offset が大きすぎます"); return; }
+				if (b.offset >= 1024) { self.error(path + ": " + gfxText(GfxMsg::OffsetTooLarge)); return; }
 				t->resize(b.offset + 1, nullDescriptor(GfxDescriptorRangeType::SRV));
 			}
 			(*t)[b.offset] = desc;
@@ -772,7 +771,7 @@ namespace Gfx::Rg
 				const GfxRootParameter& rp = layout->parameters[param];
 				if (rp.parameterType == GfxRootParameterType::SRV || rp.parameterType == GfxRootParameterType::UAV) {
 					if (!r->buffer().valid()) {
-						self.error(path + ": ルートの SRV / UAV にはバッファが必要です");
+						self.error(path + ": " + gfxText(GfxMsg::RootNeedsBuffer));
 						continue;
 					}
 					cb->setRootDescriptor(param, r->buffer(), 0);
@@ -801,7 +800,7 @@ namespace Gfx::Rg
 				if (rp.parameterType == GfxRootParameterType::Constants32Bit) {
 					cb->setRootConstants(param, static_cast<uint32_t>(cr.values.size()), cr.values.data(), cr.bind.offset);
 				} else {
-					self.error(path + ": inline の値は、今の実行ではルート定数にだけつなげます");
+					self.error(path + ": " + gfxText(GfxMsg::InlineRootOnly));
 				}
 				continue;
 			}
@@ -811,7 +810,7 @@ namespace Gfx::Rg
 			const BufferHandle buf = provider ? provider->constants(cr.source, ctx) : BufferHandle{};
 			if (!buf.valid()) {
 				if (rp.parameterType == GfxRootParameterType::DescriptorTable) {
-					self.error(path + ": テーブルの CBV には、アプリが constants('" + cr.source + "') で定数バッファを返す必要があります");
+					self.error(path + ": " + gfxText(GfxMsg::TableCbvNeeds, cr.source));
 				}
 				continue;   // ルート CBV はアプリが draw の中で設定してよい
 			}
@@ -844,7 +843,7 @@ namespace Gfx::Rg
 			if (r.as == Access::CopyDst || r.as == Access::ResolveDst) { dsts.push_back(&r); }
 		}
 		if (srcs.size() != dsts.size()) {
-			self.error("passes[" + pass.name + "]: コピー元とコピー先の数が違います (入力と出力を同じ順に並べてください)");
+			self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::CopyCountMismatch));
 			return;
 		}
 		for (size_t i = 0; i < srcs.size(); ++i) {
@@ -862,7 +861,7 @@ namespace Gfx::Rg
 				const uint64_t size = std::min(s->buf ? s->buf->size : (s->desc ? s->desc->byteSize : 0),
 				                               d->buf ? d->buf->size : (d->desc ? d->desc->byteSize : 0));
 				if (size == 0) {
-					self.error("passes[" + pass.name + "]: コピーするバッファの大きさが分かりません");
+					self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::CopySizeUnknown));
 					continue;
 				}
 				cb->copyBuffer(d->buffer(), 0, s->buffer(), 0, size);
@@ -957,7 +956,7 @@ namespace Gfx::Rg
 		}
 
 		if (!pipe.valid()) {
-			self.error("passes[" + pass.name + "]: パイプライン '" + p.pipeline + "' を使えないので、このパスを飛ばします (PipelineLibrary::errors())");
+			self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::PassSkippedPipeline, p.pipeline));
 			cb->endEvent();
 			return;
 		}
@@ -968,7 +967,7 @@ namespace Gfx::Rg
 		auto indirect = [&](GfxIndirectDesc& d) -> bool {
 			Res* args = find(res, p.content.indirect.args);
 			if (!args || !args->buffer().valid()) {
-				self.error("passes[" + pass.name + "]: 引数のバッファがありません");
+				self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::NoArgumentBuffer));
 				return false;
 			}
 			d.argumentBuffer  = args->buffer();
@@ -986,7 +985,7 @@ namespace Gfx::Rg
 			if (in.provider) {
 				in.provider->draw(p.content.drawList, ctx);
 			} else {
-				self.error("passes[" + pass.name + "]: drawList には IDrawListProvider が必要です");
+				self.error("passes[" + pass.name + "]: " + gfxText(GfxMsg::DrawListNeeds));
 			}
 			break;
 		case ContentKind::Fullscreen:
@@ -1054,7 +1053,7 @@ namespace Gfx::Rg
 	bool Executor::Impl::record(ICommandBuffer* cb, const GraphDesc& graph, const CompiledGraph& c, const FrameInputs& in)
 	{
 		if (!cb) {
-			self.error("コマンドバッファがありません");
+			self.error(gfxText(GfxMsg::NoCommandBuffer));
 			return false;
 		}
 		++frame;

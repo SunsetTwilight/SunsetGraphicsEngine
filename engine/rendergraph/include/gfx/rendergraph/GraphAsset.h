@@ -68,7 +68,7 @@ namespace Gfx::Rg
 		void setPollInterval(std::chrono::milliseconds d) { m_pollInterval = d; }
 
 	private:
-		bool apply(GraphDesc desc, const CompileOptions& options, const char* what);
+		bool apply(GraphDesc desc, const CompileOptions& options, const std::string& what);
 
 		FileWatch                 m_watch;
 		GraphDesc                 m_desc;

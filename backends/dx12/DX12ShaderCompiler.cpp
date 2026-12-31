@@ -3,6 +3,8 @@
 // ============================================================
 
 #include "DX12ShaderCompiler.h"
+
+#include "gfx/schema/GfxText.h"
 #include <atomic>
 
 namespace
@@ -125,7 +127,7 @@ bool DX12ShaderCompiler::ensureLoaded()
 		m_module = LoadLibraryW(L"dxcompiler.dll");
 	}
 	if (!m_module) {
-		m_loadError = "dxcompiler.dll が見つかりません (実行ファイルか gfx_dx12.dll の横に dxcompiler.dll と dxil.dll を置いてください)";
+		m_loadError = gfxText(GfxMsg::DxcMissing);
 		return false;
 	}
 
@@ -137,7 +139,7 @@ bool DX12ShaderCompiler::ensureLoaded()
 	 || FAILED(m_utils->CreateDefaultIncludeHandler(&m_defaultInclude))) {
 		m_compiler.Reset();
 		m_utils.Reset();
-		m_loadError = "dxcompiler.dll の初期化に失敗しました";
+		m_loadError = gfxText(GfxMsg::DxcInitFailed);
 		return false;
 	}
 	return true;
@@ -156,7 +158,7 @@ bool DX12ShaderCompiler::compile(const GfxShaderDesc& desc, const char* profile,
 		return false;
 	}
 	if (!desc.source || !profile) {
-		out.messages = "HLSL のソースかプロファイルがありません";
+		out.messages = gfxText(GfxMsg::NoHlsl);
 		return false;
 	}
 
@@ -215,7 +217,7 @@ bool DX12ShaderCompiler::compile(const GfxShaderDesc& desc, const char* profile,
 	ComPtr<IDxcResult> result;
 	HRESULT hr = m_compiler->Compile(&src, args.data(), static_cast<UINT32>(args.size()), &include, IID_PPV_ARGS(&result));
 	if (FAILED(hr) || !result) {
-		out.messages = "DXC の呼び出しに失敗しました";
+		out.messages = gfxText(GfxMsg::DxcCallFailed);
 		return false;
 	}
 
@@ -233,7 +235,7 @@ bool DX12ShaderCompiler::compile(const GfxShaderDesc& desc, const char* profile,
 	ComPtr<IDxcBlob> object;
 	if (FAILED(result->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&object), nullptr)) || !object || object->GetBufferSize() == 0) {
 		if (out.messages.empty()) {
-			out.messages = "DXC がバイトコードを出力しませんでした";
+			out.messages = gfxText(GfxMsg::DxcNoBytecode);
 		}
 		return false;
 	}

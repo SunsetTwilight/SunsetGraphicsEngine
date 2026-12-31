@@ -281,6 +281,19 @@ if (gfxJsonParse(text, json, &error))
 ハンドル (シェーダーなど) は実行時の値なので、既定では書き出しません。アセットの名前などに置き換えるときは
 `GfxJsonWriteOptions::writeHandle` / `GfxJsonReadOptions::readHandle` を使います。
 
+### メッセージの言語
+
+エラーと警告の文は 1 つのテーブル (`gfx/schema/GfxMessages.def`: ID、日本語、英語) に置き、コードでは
+`gfxText(GfxMsg::ParameterMissing, name)` と書きます。既定は日本語で、`init` の前に切り替えられます。
+
+```cpp
+GraphicsEngine::setTextMode(GfxTextMode::English);   // アプリ、本体の DLL、バックエンドの DLL に効く
+```
+
+`GfxTextMode::Encoded` にすると、文の代わりに「ID と値」を埋め込んだ文字列を返します。`gfxTextParse` で戻し、
+アプリのテーブルで文にすれば、出したあとでも言語を変えられます (SunsetStudio が使っています)。
+`[GfxEngine]` で始まる出力ウィンドウだけのメッセージは対象外で、日本語のままです。
+
 サンプルは 60 フレームごとに `[GPU   N]` の行で、パスごとの GPU 時間 (タイムスタンプのクエリ) と G-Buffer のオクルージョンクエリの結果を出力します。
 
 ---

@@ -29,7 +29,7 @@ target_include_directories(gfx_core PUBLIC
 )
 
 target_link_libraries(gfx_core
-    PUBLIC  gfx_abi
+    PUBLIC  gfx_abi gfx_schema   # schema はヘッダーだけ (メッセージの言語)
     PRIVATE gfx_options
 )
 

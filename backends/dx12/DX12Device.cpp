@@ -962,10 +962,8 @@ void DX12DeviceImpl::reportShaderMessages(const char* what, const char* name, co
 	if (messages.empty() && !failed) {
 		return;
 	}
-	std::string text = std::string(what) + (failed ? ": シェーダーのコンパイルに失敗しました" : ": シェーダーの警告");
-	if (name && *name) {
-		text += std::string(" (") + name + ")";
-	}
+	const std::string file = name && *name ? name : "unnamed";
+	std::string text = failed ? gfxText(GfxMsg::ShaderCompileFailed, what, file) : gfxText(GfxMsg::ShaderWarnings, what, file);
 	if (!messages.empty()) {
 		text += "\n" + messages;
 	}
@@ -1358,14 +1356,14 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildComputePSO(
 	const GfxComputePipelineDesc& desc,
 	ID3D12RootSignature*          rootSig)
 {
-	auto report = [&](const char* what)
+	auto report = [&](const std::string& what)
 	{
 		const std::string text = "pipeline (" + std::string(desc.debugName ? desc.debugName : "unnamed") + "): " + what;
 		dev->emitDebugMessage(GfxMessageSeverity::Error, GFX_MESSAGE_ID_PIPELINE, text.c_str());
 	};
 	const DX12ShadRes* cs = desc.cs.valid() ? dev->getShadRes(desc.cs.id) : nullptr;
 	if (!cs || cs->bytecode.empty() || cs->stage != ShaderStage::Compute) {
-		report("CS が無効です");
+		report(gfxText(GfxMsg::CsInvalid));
 		return nullptr;
 	}
 
@@ -1376,7 +1374,7 @@ ComPtr<ID3D12PipelineState> DX12PipelineImpl::buildComputePSO(
 	pd.Flags          = static_cast<D3D12_PIPELINE_STATE_FLAGS>(desc.flags);
 	ComPtr<ID3D12PipelineState> pso;
 	if (FAILED(dev->device()->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pso)))) {
-		report("CreateComputePipelineState に失敗しました");
+		report(gfxText(GfxMsg::ComputePsoFailed));
 		return nullptr;
 	}
 	setDebugName(pso.Get(), desc.debugName);

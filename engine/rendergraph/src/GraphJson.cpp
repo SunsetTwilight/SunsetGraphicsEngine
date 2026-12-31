@@ -454,7 +454,7 @@ namespace Gfx::Rg
 						found |= (k == n);
 					}
 					if (!found) {
-						warning(path + "." + k, "知らないキーなので無視します");
+						warning(path + "." + k, gfxText(GfxMsg::UnknownKeyIgnored));
 					}
 				}
 			}
@@ -463,10 +463,10 @@ namespace Gfx::Rg
 			{
 				const GfxJson* v = obj.find(key);
 				if (!v) {
-					if (required) { error(path + "." + key, "必要な項目がありません"); }
+					if (required) { error(path + "." + key, gfxText(GfxMsg::ItemMissing)); }
 					return !required;
 				}
-				if (!v->isString()) { error(path + "." + key, "文字列が必要です"); return false; }
+				if (!v->isString()) { error(path + "." + key, gfxText(GfxMsg::NeedString)); return false; }
 				out = v->asString();
 				return true;
 			}
@@ -475,7 +475,7 @@ namespace Gfx::Rg
 			{
 				const GfxJson* v = obj.find(key);
 				if (!v) { return true; }
-				if (!v->isBool()) { error(path + "." + key, "true / false が必要です"); return false; }
+				if (!v->isBool()) { error(path + "." + key, gfxText(GfxMsg::NeedBool)); return false; }
 				out = v->asBool();
 				return true;
 			}
@@ -483,11 +483,11 @@ namespace Gfx::Rg
 			bool integer(const GfxJson& v, const std::string& path, double lo, double hi, double& out)
 			{
 				if (!v.isNumber() || v.asNumber() != std::floor(v.asNumber())) {
-					error(path, "整数が必要です");
+					error(path, gfxText(GfxMsg::NeedInteger));
 					return false;
 				}
 				if (v.asNumber() < lo || v.asNumber() > hi) {
-					error(path, "値が範囲外です");
+					error(path, gfxText(GfxMsg::ValueOutOfRange));
 					return false;
 				}
 				out = v.asNumber();
@@ -507,7 +507,7 @@ namespace Gfx::Rg
 
 			bool number(const GfxJson& v, const std::string& path, float& out)
 			{
-				if (!v.isNumber()) { error(path, "数値が必要です"); return false; }
+				if (!v.isNumber()) { error(path, gfxText(GfxMsg::NeedNumber)); return false; }
 				out = static_cast<float>(v.asNumber());
 				return true;
 			}
@@ -522,12 +522,12 @@ namespace Gfx::Rg
 			{
 				const GfxJson* v = obj.find(key);
 				if (!v) { return true; }
-				if (!v->isArray()) { error(path + "." + key, "文字列の配列が必要です"); return false; }
+				if (!v->isArray()) { error(path + "." + key, gfxText(GfxMsg::NeedStringArray)); return false; }
 				out.clear();
 				bool good = true;
 				for (size_t i = 0; i < v->size(); ++i) {
 					if (!v->at(i).isString()) {
-						error(path + "." + key + "[" + std::to_string(i) + "]", "文字列が必要です");
+						error(path + "." + key + "[" + std::to_string(i) + "]", gfxText(GfxMsg::NeedString));
 						good = false;
 						continue;
 					}
@@ -547,7 +547,7 @@ namespace Gfx::Rg
 					out = static_cast<GfxFormat>(static_cast<uint32_t>(v.asNumber()));
 					return true;
 				}
-				error(path, "フォーマットの名前が必要です (例: R8G8B8A8_Unorm)");
+				error(path, gfxText(GfxMsg::NeedFormat));
 				return false;
 			}
 
@@ -564,10 +564,10 @@ namespace Gfx::Rg
 					}
 				} else if (v->isString()) {
 					if (!parseIndexExpr(v->asString(), out)) {
-						error(p, "番号か、repeat の変数を使った式 (\"i\" / \"i+1\" / \"i-1\") が必要です");
+						error(p, gfxText(GfxMsg::NeedIndexExample));
 					}
 				} else {
-					error(p, "番号か、repeat の変数を使った式が必要です");
+					error(p, gfxText(GfxMsg::NeedIndex));
 				}
 			}
 
@@ -576,10 +576,10 @@ namespace Gfx::Rg
 				const GfxJson* v = obj.find("bind");
 				if (!v) { return; }
 				const std::string p = path + ".bind";
-				if (!v->isObject()) { error(p, "{ \"param\": 番号, \"offset\": 位置 } が必要です"); return; }
+				if (!v->isObject()) { error(p, gfxText(GfxMsg::NeedBind)); return; }
 				checkKeys(*v, p, { "param", "offset" });
 				const GfxJson* param = v->find("param");
-				if (!param) { error(p + ".param", "必要な項目がありません"); return; }
+				if (!param) { error(p + ".param", gfxText(GfxMsg::ItemMissing)); return; }
 				double d = 0;
 				if (integer(*param, p + ".param", 0, GFX_MAX_ROOT_PARAMETERS - 1, d)) {
 					out.param = static_cast<int32_t>(d);
@@ -592,7 +592,7 @@ namespace Gfx::Rg
 				const GfxJson* v = obj.find(key);
 				if (!v) { return; }
 				const std::string p = path + "." + key;
-				if (!v->isObject()) { error(p, "{ \"x\", \"y\", \"width\", \"height\" } が必要です"); return; }
+				if (!v->isObject()) { error(p, gfxText(GfxMsg::NeedRect)); return; }
 				checkKeys(*v, p, { "relative", "x", "y", "width", "height" });
 				out.set = true;
 				boolean(*v, "relative", p, out.relative);
@@ -604,7 +604,7 @@ namespace Gfx::Rg
 
 			void resourceRef(const GfxJson& v, const std::string& path, bool output, PassResourceRef& out)
 			{
-				if (!v.isObject()) { error(path, "オブジェクトが必要です"); return; }
+				if (!v.isObject()) { error(path, gfxText(GfxMsg::NeedObject)); return; }
 				checkKeys(v, path, { "name", "res", "as", "load", "mip", "mipCount", "slice", "sliceCount", "format", "bind", "shaderName" });
 				str(v, "name", path, out.name, false);
 				str(v, "res", path, out.res, false);   // 省略 = 未接続
@@ -614,16 +614,15 @@ namespace Gfx::Rg
 						out.as       = Access::RTV;
 						out.rtvIndex = static_cast<uint32_t>(as[3] - '0');
 					} else if (!parse(as, out.as) || out.as == Access::RTV) {
-						error(path + ".as", "'" + as + "' は使い方の名前ではありません (SRV / UAV / RTV0〜RTV7 / DSV / DSVRead / "
-						                    "CopySrc / CopyDst / IndirectArgs / ResolveSrc / ResolveDst)");
+						error(path + ".as", gfxText(GfxMsg::UnknownAccess, as));
 					}
 				}
 				std::string load;
 				if (str(v, "load", path, load, false) && !load.empty()) {
 					if (!output) {
-						warning(path + ".load", "入力では使わないので無視します");
+						warning(path + ".load", gfxText(GfxMsg::NotUsedForInput));
 					} else if (!parse(load, out.load)) {
-						error(path + ".load", "'" + load + "' は load / clear / dontCare のどれかです");
+						error(path + ".load", gfxText(GfxMsg::LoadChoice, load));
 					}
 				}
 				index(v, "mip", path, out.mip);
@@ -640,7 +639,7 @@ namespace Gfx::Rg
 			void resource(const std::string& name, const GfxJson& v, const std::string& path, ResourceDesc& r)
 			{
 				r.name = name;
-				if (!v.isObject()) { error(path, "オブジェクトが必要です"); return; }
+				if (!v.isObject()) { error(path, gfxText(GfxMsg::NeedObject)); return; }
 				checkKeys(v, path, { "kind", "format", "dimension", "size", "array", "depth", "mips", "samples", "bytes", "history", "clear" });
 
 				std::string kind;
@@ -652,7 +651,7 @@ namespace Gfx::Rg
 					} else if (kind == "imported") {
 						r.kind = ResourceKind::Imported;
 					} else {
-						error(path + ".kind", "'" + kind + "' は texture / buffer / imported のどれかです");
+						error(path + ".kind", gfxText(GfxMsg::KindChoice, kind));
 					}
 				}
 				if (isImportedName(name) && !v.find("kind")) {
@@ -664,12 +663,12 @@ namespace Gfx::Rg
 				}
 				std::string dim;
 				if (str(v, "dimension", path, dim, false) && !dim.empty() && !parse(dim, r.dimension)) {
-					error(path + ".dimension", "'" + dim + "' は 2d / cube / 3d のどれかです");
+					error(path + ".dimension", gfxText(GfxMsg::DimensionChoice, dim));
 				}
 				if (const GfxJson* s = v.find("size")) {
 					const std::string sp = path + ".size";
 					if (!s->isObject()) {
-						error(sp, "{ \"relative\": 比率 } か { \"width\": 幅, \"height\": 高さ } が必要です");
+						error(sp, gfxText(GfxMsg::NeedSize));
 					} else {
 						checkKeys(*s, sp, { "relative", "width", "height" });
 						if (const GfxJson* rel = s->find("relative")) {
@@ -691,11 +690,11 @@ namespace Gfx::Rg
 
 				if (const GfxJson* c = v.find("clear")) {
 					const std::string cp = path + ".clear";
-					if (!c->isObject()) { error(cp, "オブジェクトが必要です"); return; }
+					if (!c->isObject()) { error(cp, gfxText(GfxMsg::NeedObject)); return; }
 					checkKeys(*c, cp, { "color", "depth", "stencil" });
 					if (const GfxJson* col = c->find("color")) {
 						if (!col->isArray() || col->size() != 4) {
-							error(cp + ".color", "4 つの数値の配列が必要です");
+							error(cp + ".color", gfxText(GfxMsg::NeedFourNumbers));
 						} else {
 							r.clear.hasColor = true;
 							for (size_t i = 0; i < 4; ++i) {
@@ -713,7 +712,7 @@ namespace Gfx::Rg
 
 			void indirect(const GfxJson& v, const std::string& path, bool draw, IndirectSpec& out)
 			{
-				if (!v.isObject()) { error(path, "{ \"args\": バッファ, \"offset\": バイト } が必要です"); return; }
+				if (!v.isObject()) { error(path, gfxText(GfxMsg::NeedIndirect)); return; }
 				if (draw) {
 					checkKeys(v, path, { "args", "offset", "count", "maxCount" });
 				} else      {
@@ -729,7 +728,7 @@ namespace Gfx::Rg
 
 			void pass(const GfxJson& v, const std::string& basePath, PassDesc& p)
 			{
-				if (!v.isObject()) { error(basePath, "オブジェクトが必要です"); return; }
+				if (!v.isObject()) { error(basePath, gfxText(GfxMsg::NeedObject)); return; }
 				str(v, "name", basePath, p.name, true);
 				const std::string path = p.name.empty() ? basePath : "passes[" + p.name + "]";
 				checkKeys(v, path, { "name", "type", "pipeline", "when", "repeat", "view", "viewport", "scissor", "order",
@@ -738,9 +737,9 @@ namespace Gfx::Rg
 				std::string type;
 				if (str(v, "type", path, type, true) && !type.empty() && !parse(type, p.type)) {
 					if (type == "RayTrace" || type == "Subgraph") {
-						error(path + ".type", type + " のパスは名前と意味だけを決めてあり、まだ使えません");
+						error(path + ".type", gfxText(GfxMsg::PassTypeReserved, type));
 					} else {
-						error(path + ".type", "'" + type + "' は Raster / Compute / Copy のどれかです");
+						error(path + ".type", gfxText(GfxMsg::PassTypeChoice, type));
 					}
 				}
 				str(v, "pipeline", path, p.pipeline, false);
@@ -756,13 +755,13 @@ namespace Gfx::Rg
 				if (const GfxJson* rep = v.find("repeat")) {
 					const std::string rp = path + ".repeat";
 					if (!rep->isObject()) {
-						error(rp, "{ \"count\": 回数かパラメーター, \"var\": 変数, \"start\": 最初の値 } が必要です");
+						error(rp, gfxText(GfxMsg::NeedRepeat));
 					} else {
 						checkKeys(*rep, rp, { "count", "var", "start" });
 						p.repeat.set = true;
 						const GfxJson* count = rep->find("count");
 						if (!count) {
-							error(rp + ".count", "必要な項目がありません");
+							error(rp + ".count", gfxText(GfxMsg::ItemMissing));
 						} else if (count->isString()) {
 							p.repeat.countParam = count->asString();
 						} else {
@@ -778,19 +777,19 @@ namespace Gfx::Rg
 
 				if (const GfxJson* arr = v.find("constants")) {
 					if (!arr->isArray()) {
-						error(path + ".constants", "配列が必要です");
+						error(path + ".constants", gfxText(GfxMsg::NeedArray));
 					} else {
 						for (size_t i = 0; i < arr->size(); ++i) {
 							const std::string cp = path + ".constants[" + std::to_string(i) + "]";
 							const GfxJson&    c  = arr->at(i);
 							ConstantRef ref;
-							if (!c.isObject()) { error(cp, "オブジェクトが必要です"); continue; }
+							if (!c.isObject()) { error(cp, gfxText(GfxMsg::NeedObject)); continue; }
 							checkKeys(c, cp, { "source", "bind", "values" });
 							str(c, "source", cp, ref.source, true);
 							binding(c, cp, ref.bind);
 							if (const GfxJson* vals = c.find("values")) {
 								if (!vals->isArray()) {
-									error(cp + ".values", "数値の配列が必要です");
+									error(cp + ".values", gfxText(GfxMsg::NeedNumberArray));
 								} else {
 									for (size_t k = 0; k < vals->size(); ++k) {
 										float f = 0;
@@ -808,7 +807,7 @@ namespace Gfx::Rg
 					const bool output = std::string(key) == "outputs";
 					const GfxJson* arr = v.find(key);
 					if (!arr) { continue; }
-					if (!arr->isArray()) { error(path + "." + key, "配列が必要です"); continue; }
+					if (!arr->isArray()) { error(path + "." + key, gfxText(GfxMsg::NeedArray)); continue; }
 					for (size_t i = 0; i < arr->size(); ++i) {
 						PassResourceRef ref;
 						resourceRef(arr->at(i), path + "." + key + "[" + std::to_string(i) + "]", output, ref);
@@ -819,24 +818,24 @@ namespace Gfx::Rg
 				if (const GfxJson* c = v.find("content")) {
 					const std::string cp = path + ".content";
 					if (!c->isObject() || c->size() != 1) {
-						error(cp, "drawList / fullscreen / dispatch / drawIndirect / dispatchIndirect / custom のどれか 1 つを持つオブジェクトが必要です");
+						error(cp, gfxText(GfxMsg::NeedContent));
 						return;
 					}
 					const std::string& kind = c->keys()[0];
 					const GfxJson&     val  = c->valueAt(0);
 					if (kind == "drawList") {
 						p.content.kind = ContentKind::DrawList;
-						if (!val.isObject()) { error(cp + ".drawList", "オブジェクトが必要です"); return; }
+						if (!val.isObject()) { error(cp + ".drawList", gfxText(GfxMsg::NeedObject)); return; }
 						checkKeys(val, cp + ".drawList", { "layer", "tags", "sort" });
 						str(val, "layer", cp + ".drawList", p.content.drawList.layer, false);
 						stringArray(val, "tags", cp + ".drawList", p.content.drawList.tags);
 						str(val, "sort", cp + ".drawList", p.content.drawList.sort, false);
 					} else if (kind == "fullscreen") {
-						if (!val.isBool() || !val.asBool()) { error(cp + ".fullscreen", "true が必要です"); }
+						if (!val.isBool() || !val.asBool()) { error(cp + ".fullscreen", gfxText(GfxMsg::NeedTrue)); }
 						p.content.kind = ContentKind::Fullscreen;
 					} else if (kind == "dispatch") {
 						p.content.kind = ContentKind::Dispatch;
-						if (!val.isArray() || val.size() != 3) { error(cp + ".dispatch", "[x, y, z] が必要です"); return; }
+						if (!val.isArray() || val.size() != 3) { error(cp + ".dispatch", gfxText(GfxMsg::NeedXyz)); return; }
 						for (size_t i = 0; i < 3; ++i) {
 							double d = 0;
 							if (integer(val.at(i), cp + ".dispatch[" + std::to_string(i) + "]", 1, 65535, d)) {
@@ -850,12 +849,12 @@ namespace Gfx::Rg
 					} else if (kind == "custom") {
 						p.content.kind = ContentKind::Custom;
 						if (!val.isString()) {
-							error(cp + ".custom", "処理の名前 (文字列) が必要です");
+							error(cp + ".custom", gfxText(GfxMsg::NeedCustomName));
 						} else {
 							p.content.custom = val.asString();
 						}
 					} else {
-						error(cp + "." + kind, "知らない内容です (drawList / fullscreen / dispatch / drawIndirect / dispatchIndirect / custom)");
+						error(cp + "." + kind, gfxText(GfxMsg::UnknownContent));
 					}
 				}
 			}
@@ -872,25 +871,25 @@ namespace Gfx::Rg
 		Reader r(d);
 		out = GraphDesc{};
 		if (!json.isObject()) {
-			r.error("(root)", "グラフの JSON はオブジェクトです");
+			r.error("(root)", gfxText(GfxMsg::GraphNotObject));
 			return false;
 		}
 		r.checkKeys(json, "(root)", { "version", "parameters", "resources", "passes", "editor" });
 		if (const GfxJson* editor = json.find("editor")) {
 			if (!editor->isObject()) {
-				r.error("editor", "オブジェクトが必要です");
+				r.error("editor", gfxText(GfxMsg::NeedObject));
 			} else {
 				out.editor = gfxJsonStringify(*editor, 0);
 			}
 		}
 		r.integerKey(json, "version", "(root)", 1, 1000000, out.version);
 		if (out.version > 1) {
-			r.warning("version", "新しい形式 (version " + std::to_string(out.version) + ") のグラフです。知らない項目は無視します");
+			r.warning("version", gfxText(GfxMsg::GraphNewerVersion, out.version));
 		}
 
 		if (const GfxJson* params = json.find("parameters")) {
 			if (!params->isObject()) {
-				r.error("parameters", "オブジェクト ({ 名前: true / false / 整数 }) が必要です");
+				r.error("parameters", gfxText(GfxMsg::NeedParameterMap));
 			} else {
 				for (size_t i = 0; i < params->keys().size(); ++i) {
 					Parameter p;
@@ -912,7 +911,7 @@ namespace Gfx::Rg
 
 		if (const GfxJson* res = json.find("resources")) {
 			if (!res->isObject()) {
-				r.error("resources", "オブジェクト ({ 名前: 定義 }) が必要です");
+				r.error("resources", gfxText(GfxMsg::NeedDefinitionMap));
 			} else {
 				for (size_t i = 0; i < res->keys().size(); ++i) {
 					ResourceDesc rd;
@@ -923,7 +922,7 @@ namespace Gfx::Rg
 		}
 		if (const GfxJson* passes = json.find("passes")) {
 			if (!passes->isArray()) {
-				r.error("passes", "配列が必要です");
+				r.error("passes", gfxText(GfxMsg::NeedArray));
 			} else {
 				for (size_t i = 0; i < passes->size(); ++i) {
 					PassDesc pd;

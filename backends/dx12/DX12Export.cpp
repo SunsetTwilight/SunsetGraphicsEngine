@@ -440,3 +440,9 @@ static const GfxDeviceVTable k_DX12DevVTable =
 const GfxDeviceVTable* DX12DeviceImpl::getVTable() { return &k_DX12DevVTable; }
 
 GFX_PLUGIN_EXPORT_FUNCTIONS(DX12DeviceImpl)
+
+// メッセージの言語 (gfx/schema/GfxText.h)。この DLL の中の設定を変える
+extern "C" GFX_EXPORT void GFX_SetTextMode(uint32_t mode)
+{
+	gfxSetTextMode(static_cast<GfxTextMode>(mode));
+}

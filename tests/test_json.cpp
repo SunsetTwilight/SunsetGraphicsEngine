@@ -315,3 +315,34 @@ TEST_CASE("スキーマの説明 (エディターのフォーム用)")
 	CHECK(e["flags"].asBool());
 	CHECK(e["values"].size() == 6);
 }
+
+TEST_CASE("メッセージの言語: 日本語、英語、ID と値")
+{
+	GfxJson json;
+	std::string error;
+	REQUIRE_FALSE(gfxJsonParse("[1 2]", json, &error));
+	CHECK(error == "1:4: 配列に ',' か ']' が必要です");
+
+	gfxSetTextMode(GfxTextMode::English);
+	CHECK_FALSE(gfxJsonParse("[1 2]", json, &error));
+	CHECK(error == "1:4: ',' or ']' is required in the array");
+
+	// ID と値: ほかの文字列とつないでも、入れ子にしても戻せる
+	gfxSetTextMode(GfxTextMode::Encoded);
+	const std::string text = "a.b: " + gfxText(GfxMsg::PipelineFailed, gfxText(GfxMsg::SeeDebug) + "!") + "\nx";
+	const auto parts = gfxTextParse(text);
+	REQUIRE(parts.size() == 3);
+	CHECK(parts[0].raw == "a.b: ");
+	CHECK(parts[1].id == "PipelineFailed");
+	REQUIRE(parts[1].args.size() == 1);
+	REQUIRE(parts[1].args[0].size() == 2);
+	CHECK(parts[1].args[0][0].id == "SeeDebug");
+	CHECK(gfxTextPlain(text) == "a.b: パイプラインを作れません (詳しくはデバッグメッセージ!)\nx");
+	CHECK(gfxTextPlain(text, true) == "a.b: Could not create the pipeline (see the debug messages for details!)\nx");
+	CHECK(gfxTextPlain(gfxText(GfxMsg::JsonUnexpectedChar, '{')) == "予期しない文字 '{' です");
+	CHECK(gfxTextPlain(gfxText(GfxMsg::ShaderNotFound, "")) == "シェーダーファイルが見つかりません: ");
+	CHECK(gfxTextPlain("ただの文") == "ただの文");
+	const std::string broken = text.substr(0, 12);   // 途中で切れていれば、そのまま
+	CHECK(gfxTextPlain(broken) == broken);
+	gfxSetTextMode(GfxTextMode::Japanese);
+}
